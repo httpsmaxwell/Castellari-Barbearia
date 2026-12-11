@@ -52,11 +52,14 @@ let sessionVersion = 0;
 let adminUnlocked = false;
 let agendaRecords = null;
 let agendaUpdating = false;
+let agendaView = "today";
+let planRequestsUpdating = false;
 let listingLoads = new Map();
 
 const sections = {
-  agenda: { load: refreshAgenda, feedback: ["#admin-agenda-feedback"], roots: ["#admin-appointments-list", "#admin-plan-requests-list"], label: "agendamentos e solicitações" },
-  catalog: { load: refreshCatalog, feedback: ["#catalog-admin-feedback", "#settings-feedback"], roots: ["#admin-plans-list", "#admin-services-list"], label: "catálogo e dados da unidade" },
+  agenda: { load: refreshAgenda, feedback: ["#admin-agenda-feedback"], roots: ["#admin-appointments-list"], label: "agendamentos" },
+  planRequests: { load: refreshPlanRequests, feedback: ["#admin-plan-requests-feedback"], roots: ["#admin-plan-requests-list"], label: "solicitações do Clube" },
+  catalog: { load: refreshCatalog, feedback: ["#services-admin-feedback", "#plans-admin-feedback", "#settings-feedback"], roots: ["#admin-plans-list", "#admin-services-list"], label: "catálogo e dados da unidade" },
   promos: { load: refreshPromos, feedback: ["#promo-feedback"], roots: ["#admin-promos-list"], label: "promoções" },
 };
 
@@ -128,44 +131,89 @@ function initAdminTabs() {
 }
 
 async function refreshAgenda(current) {
-  const [appointments, planRequests] = await Promise.all([getAllAppointments(), getAllPlanRequests()]);
+  const appointments = await getAllAppointments();
   if (!current()) return;
-  agendaRecords = { appointments, planRequests };
+  agendaRecords = appointments;
+  renderAgenda();
+}
+
+const manausDate = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/Manaus", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function selectAgendaView(view) {
+  agendaView = view;
+  $$("[data-agenda-view]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.agendaView === view)));
+  const filter = $("#admin-status-filter");
+  filter.value = "";
+  filter.hidden = view === "pending";
   renderAgenda();
 }
 
 function renderAgenda() {
   if (!agendaRecords) return;
-  const filter = $("#admin-status-filter")?.value || "";
-  const { appointments, planRequests } = agendaRecords;
-  const filtered = filter ? appointments.filter((a) => a.status === filter) : appointments;
+  const today = manausDate.format(new Date());
+  const filter = $("#admin-status-filter").value;
+  const views = {
+    today: [],
+    upcoming: [],
+    pending: [],
+    history: [],
+  };
+  const appointments = [...agendaRecords].sort((a, b) =>
+    (a.dateIso || "9999").localeCompare(b.dateIso || "9999") || (a.time || "").localeCompare(b.time || "")
+  );
+  appointments.forEach((record) => {
+    const date = record.dateIso || "";
+    if (date === today) views.today.push(record);
+    if (date > today) views.upcoming.push(record);
+    if (record.status === "pending") views.pending.push(record);
+    if (date < today) views.history.push(record);
+  });
+  views.pending.sort((a, b) => Number((a.dateIso || "") < today) - Number((b.dateIso || "") < today));
+  $$("[data-agenda-count]").forEach((count) => { count.textContent = views[count.dataset.agendaCount].length; });
+  const records = views[agendaView];
+  const filtered = filter ? records.filter((a) => a.status === filter) : records;
+  const empty = {
+    today: "Nenhum agendamento para hoje.",
+    upcoming: "Nenhum agendamento nos próximos dias.",
+    pending: "Nenhum agendamento aguardando confirmação.",
+    history: "Nenhum agendamento anterior a hoje.",
+  };
 
   const apptRoot = $("#admin-appointments-list");
   apptRoot.innerHTML = filtered.length
-    ? filtered.map((a) => `
-      <article class="record-card">
-        <div class="record-head">
-          <div>
-            <span class="record-code">${escapeHTML(a.code || a.id.slice(0, 8))}</span>
-            <h3>${escapeHTML(a.clientName || "Cliente")}</h3>
-          </div>
-          <span class="status-pill status-${escapeHTML(a.status)}">${escapeHTML(STATUS_LABELS[a.status] || a.status)}</span>
+    ? (agendaView === "history" ? [...filtered].reverse() : filtered).map((a) => `
+      <article class="admin-agenda-row">
+        <div class="admin-agenda-date">
+          <strong>${escapeHTML(a.time || "Sem horário")}</strong>
+          <span>${escapeHTML(a.dateFull || (a.dateIso && a.dateIso.split("-").reverse().join("/")) || "Data indisponível")}</span>
         </div>
-        <p class="record-meta"><strong>${escapeHTML(a.dateFull || a.dateIso)} às ${escapeHTML(a.time)}</strong> · ${escapeHTML(a.barberName)}</p>
-        <p class="record-meta">${escapeHTML((a.serviceNames || []).join(", "))} · <strong>${money(a.totalPrice)}</strong></p>
-        ${a.clientPhone ? `<p class="record-meta">Contato: ${escapeHTML(a.clientPhone)}</p>` : ""}
-        <div class="record-actions">
-          ${a.status === "pending" ? `<button type="button" class="button button-small" data-appt-action="confirmed" data-appt-id="${escapeHTML(a.id)}">Confirmar</button>` : ""}
-          ${(a.status === "pending" || a.status === "confirmed") ? `<button type="button" class="button button-small button-outline" data-appt-action="completed" data-appt-id="${escapeHTML(a.id)}">Concluir</button>` : ""}
-          ${(a.status === "pending" || a.status === "confirmed") ? `<button type="button" class="button button-small button-outline" data-appt-action="cancelled" data-appt-id="${escapeHTML(a.id)}">Cancelar</button>` : ""}
+        <div class="admin-agenda-client">
+          <h3>${escapeHTML(a.clientName || "Cliente")}</h3>
+          <p>${escapeHTML([a.barberName, (a.serviceNames || []).join(", ")].filter(Boolean).join(" · "))}</p>
+          <details>
+            <summary>Detalhes</summary>
+            <p>${escapeHTML(a.code || a.id.slice(0, 8))} · ${money(a.totalPrice)}</p>
+            ${a.clientPhone ? `<p>Contato: ${escapeHTML(a.clientPhone)}</p>` : ""}
+          </details>
+        </div>
+        <div class="admin-agenda-state">
+          <span class="status-pill status-${escapeHTML(a.status)}">${escapeHTML(STATUS_LABELS[a.status] || a.status)}</span>
+          ${(a.status === "pending" || a.status === "confirmed") ? `
+            <div class="record-actions">
+              <button type="button" class="button button-small" data-appt-action="${a.status === "pending" ? "confirmed" : "completed"}" data-appt-id="${escapeHTML(a.id)}">${a.status === "pending" ? "Confirmar" : "Concluir"}</button>
+              <button type="button" class="button button-small button-outline" data-appt-action="cancelled" data-appt-id="${escapeHTML(a.id)}">Cancelar</button>
+            </div>
+          ` : ""}
         </div>
       </article>
     `).join("")
-    : `<p class="empty-state">${filter ? "Nenhum agendamento com este status." : "Nenhum agendamento recebido."}</p>`;
+    : `<p class="empty-state">${filter ? "Nenhum agendamento com este status nesta visão." : empty[agendaView]}</p>`;
 
   apptRoot.querySelectorAll("[data-appt-action]").forEach((btn) => {
     btn.addEventListener("click", async () => {
-      const appt = appointments.find((item) => item.id === btn.dataset.apptId);
+      const appt = agendaRecords.find((item) => item.id === btn.dataset.apptId);
       if (!appt || agendaUpdating) return;
       if (btn.dataset.apptAction === "cancelled" && !window.confirm("Cancelar o agendamento e liberar o horário?")) return;
       const version = sessionVersion;
@@ -187,7 +235,11 @@ function renderAgenda() {
       }
     });
   });
+}
 
+async function refreshPlanRequests(current) {
+  const planRequests = await getAllPlanRequests();
+  if (!current()) return;
   const reqRoot = $("#admin-plan-requests-list");
   reqRoot.innerHTML = planRequests.length
     ? planRequests.map((r) => `
@@ -207,23 +259,15 @@ function renderAgenda() {
   reqRoot.querySelectorAll("[data-req-status]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const request = planRequests.find((item) => item.id === btn.dataset.reqId);
-      if (!request || agendaUpdating) return;
+      if (!request || planRequestsUpdating) return;
       const version = sessionVersion;
-      agendaUpdating = true;
-      $("#admin-status-filter").disabled = true;
+      planRequestsUpdating = true;
       try {
-        await runAction([...btn.closest(".record-actions").querySelectorAll("button")], $("#admin-agenda-feedback"),
+        await runAction([...btn.closest(".record-actions").querySelectorAll("button")], $("#admin-plan-requests-feedback"),
           () => updatePlanRequestStatus(request.id, btn.dataset.reqStatus),
-          () => {
-            request.status = btn.dataset.reqStatus;
-            renderAgenda();
-            return loadSection("agenda", "Solicitação atualizada.");
-          });
+          () => loadSection("planRequests", "Solicitação atualizada."));
       } finally {
-        if (version === sessionVersion) {
-          agendaUpdating = false;
-          $("#admin-status-filter").disabled = false;
-        }
+        if (version === sessionVersion) planRequestsUpdating = false;
       }
     });
   });
@@ -282,7 +326,7 @@ async function refreshCatalog(current) {
   const srvRoot = $("#admin-services-list");
   srvRoot.innerHTML = services.length
     ? services.map((s) => `
-      <article class="record-card">
+      <article class="record-card" data-service-search="${escapeHTML(normalizeSearch([s.name, s.category].filter(Boolean).join(" ")))}">
         <div class="record-head">
           <h3>${escapeHTML(s.name)}</h3>
           <span data-service-summary>${escapeHTML(s.category)} · ${escapeHTML(s.duration)} min</span>
@@ -298,6 +342,7 @@ async function refreshCatalog(current) {
       </article>
     `).join("")
     : '<p class="empty-state">Nenhum serviço cadastrado.</p>';
+  filterServices();
 
   srvRoot.querySelectorAll("[data-save-srv]").forEach((btn) => {
     btn.addEventListener("click", async () => {
@@ -326,6 +371,17 @@ async function refreshCatalog(current) {
   $("#shop-closing-time").value = settings.closingTime || "20:00";
   const openDays = Array.isArray(settings.openDays) ? settings.openDays : [1, 2, 3, 4, 5, 6];
   $$('[name="shop-open-day"]').forEach((input) => { input.checked = openDays.includes(Number(input.value)); });
+}
+
+function normalizeSearch(text) {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+}
+
+function filterServices() {
+  const query = normalizeSearch($("#admin-service-search").value.trim());
+  const cards = $$("#admin-services-list [data-service-search]");
+  cards.forEach((card) => { card.hidden = !card.dataset.serviceSearch.includes(query); });
+  $("#admin-services-no-results").hidden = !query || !cards.length || cards.some((card) => !card.hidden);
 }
 
 async function refreshPromos(current) {
@@ -402,6 +458,10 @@ async function startAdmin() {
   initAdminTabs();
   syncPromotionTarget();
   $("#promo-target").addEventListener("change", syncPromotionTarget);
+  $("#admin-service-search").addEventListener("input", filterServices);
+  $$("[data-agenda-view]").forEach((button) => {
+    button.addEventListener("click", () => selectAgendaView(button.dataset.agendaView));
+  });
   $("#admin-status-filter").addEventListener("change", renderAgenda);
   $$("[data-admin-retry]").forEach((btn) => {
     btn.addEventListener("click", () => loadSection(btn.dataset.adminRetry === "profile" ? "catalog" : btn.dataset.adminRetry));
@@ -426,10 +486,10 @@ async function startAdmin() {
     if (listingLoads.has("catalog") || !window.confirm("Importar o catálogo padrão pode substituir preços, vagas e horários já configurados. Continuar?")) return;
     const defaults = window.CastellariData;
     if (!defaults?.SERVICES?.length || !defaults?.PLANS?.length || !defaults?.BARBERS?.length) {
-      showFeedback($("#catalog-admin-feedback"), "O catálogo inicial não carregou. Reabra a página antes de tentar importar.", true);
+      showFeedback($("#settings-feedback"), "O catálogo inicial não carregou. Reabra a página antes de tentar importar.", true);
       return;
     }
-    await runAction([event.currentTarget], $("#catalog-admin-feedback"),
+    await runAction([event.currentTarget], $("#settings-feedback"),
       () => seedCatalogFromLocal(defaults),
       () => loadSection("catalog", "Catálogo inicial importado."));
   });
@@ -502,6 +562,7 @@ async function startAdmin() {
     adminUnlocked = false;
     agendaRecords = null;
     agendaUpdating = false;
+    planRequestsUpdating = false;
     const gate = $("#admin-gate");
     const panel = $("#admin-panel");
     const gateTitle = $("#admin-gate-title");
@@ -516,7 +577,10 @@ async function startAdmin() {
     retry.hidden = true;
     $("#admin-uid-value").textContent = "";
     $("#admin-identity").textContent = "";
-    $("#admin-status-filter").value = "";
+    selectAgendaView("today");
+    $$("[data-agenda-count]").forEach((count) => { count.textContent = ""; });
+    $("#admin-service-search").value = "";
+    $("#admin-services-no-results").hidden = true;
     $("#promo-form").reset();
     syncPromotionTarget();
     Object.values(sections).forEach(({ roots }) => roots.forEach((selector) => {

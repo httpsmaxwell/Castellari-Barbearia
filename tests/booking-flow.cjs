@@ -10,7 +10,7 @@ const os = require('node:os');
 
 let browser, server, origin;
 before(async () => {
-  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'equipe.html', 'servicos.html', 'conta.html', 'admin.html', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
+  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'equipe.html', 'servicos.html', 'conta.html', 'admin.html', 'admin.js', 'admin.css', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
   server = createServer(async (req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1);
     if (!allowed.has(file) && !/^img\/equipe\/[a-z0-9-]+\.jpg$/.test(file)) { res.writeHead(404).end(); return; }
@@ -519,5 +519,116 @@ test('availability distinguishes a failed lookup from a fully booked schedule', 
     await page.getByText('Nenhum horário livre nas datas exibidas.').waitFor();
     assert.equal(await page.locator('[data-day][aria-pressed="true"]').count(), 0);
     assert.equal(await page.evaluate(() => new Set(window.bookingTest.availabilityDates).size), await page.locator('[data-day]').count());
+  } finally { await context.close(); }
+});
+
+const adminFixture = `
+  const fixture = window.adminFixture;
+  const appointments = [
+    { id:'today-late', clientName:'Hoje à tarde', dateIso:'2026-12-10', time:'16:00', status:'confirmed' },
+    { id:'past', clientName:'Pedido antigo', dateIso:'2026-12-09', time:'09:00', status:'pending' },
+    { id:'next-late', clientName:'Próximo tarde', dateIso:'2026-12-11', time:'15:00', status:'confirmed' },
+    { id:'today-early', clientName:'Hoje cedo', dateIso:'2026-12-10', time:'09:00', status:'pending' },
+    { id:'next-early', clientName:'Próximo cedo', dateIso:'2026-12-11', time:'10:00', status:'confirmed' },
+  ].map(appointment => ({ totalPrice: 50, barberName: 'Profissional de exemplo', serviceNames: ['Corte'], ...appointment }));
+  export const onAuthChange = callback => callback({ uid:'fixture-user',displayName:'Conta fictícia' });
+  export const checkIsAdmin = async () => fixture.authorized ? {name:'Admin fictício'} : null;
+  export const formatFirebaseError = error => error.message;
+  export const getAllAppointments = async () => { fixture.appointmentReads++; return appointments.map(a=>({...a})); };
+  export const getAllPlanRequests = async () => [{ id:'request', clientName:'Cliente do Clube', planName:'Plano fictício', status:'pending' }];
+  export const getAllPromotions = async () => [];
+  export const loadCatalogFromFirestore = async () => ({
+    services:[{id:'beard',name:'Tratamento',category:'Barba e estética',price:40,duration:25},{id:'cut',name:'Corte',category:'Cortes',price:50,duration:40}],
+    plans:[{id:'plan',name:'Plano fictício',price:100,slots:2}],
+  });
+  export const updateAppointmentStatus = async (record, status) => {
+    fixture.actions.push([record.id,status]);
+    appointments.find(a=>a.id===record.id).status = status;
+  };
+  export const deletePromotion = async () => {};
+  export const logout = async () => {};
+  export const saveCatalogItem = async () => {};
+  export const savePromotion = async () => {};
+  export const saveShopSettings = async () => {};
+  export const seedCatalogFromLocal = async () => {};
+  export const updatePlanRequestStatus = async () => {};
+`;
+
+async function openAdmin(authorized) {
+  const context = await browser.newContext({ viewport: { width: 1366, height: 768 }, timezoneId: 'UTC', reducedMotion: 'reduce' });
+  await context.addInitScript(allowed => { window.adminFixture = { authorized: allowed, appointmentReads: 0, actions: [] }; }, authorized);
+  await context.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== origin) return route.abort();
+    if (url.pathname === '/castellari-firebase.js') return route.fulfill({ contentType: 'text/javascript', body: adminFixture });
+    return route.continue();
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date('2026-12-11T02:00:00Z'));
+  await page.goto(origin + '/admin.html');
+  return { context, page };
+}
+
+test('admin: compact agenda uses Manaus date, groups requests and keeps confirmation explicit', async () => {
+  const { context, page } = await openAdmin(true);
+  try {
+    const rows = page.locator('.admin-agenda-row');
+    const names = () => rows.locator('h3').allTextContents();
+    await rows.first().waitFor();
+    assert.deepEqual(await names(), ['Hoje cedo', 'Hoje à tarde']);
+    assert.equal(await page.getByRole('button', { name: 'Confirmar', exact: true }).count(), 1);
+    assert.equal(await page.getByRole('button', { name: 'Concluir', exact: true }).count(), 1);
+    await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-admin-desktop.png') });
+    await page.locator('[data-agenda-view=upcoming]').click();
+    assert.deepEqual(await names(), ['Próximo cedo', 'Próximo tarde']);
+    await page.locator('[data-agenda-view=pending]').click();
+    assert.deepEqual(await names(), ['Hoje cedo', 'Pedido antigo']);
+    assert.equal(await page.getByRole('button', { name: 'Concluir', exact: true }).count(), 0);
+    await rows.first().getByRole('button', { name: 'Confirmar', exact: true }).click();
+    await page.getByText('Agendamento atualizado.').waitFor();
+    assert.deepEqual(await names(), ['Pedido antigo']);
+    assert.deepEqual(await page.evaluate(() => window.adminFixture.actions), [['today-early','confirmed']]);
+    await page.locator('[data-agenda-view=history]').click();
+    assert.deepEqual(await names(), ['Pedido antigo']);
+    await page.locator('[data-agenda-view=today]').click();
+    await page.locator('#admin-status-filter').selectOption('pending');
+    await page.getByText('Nenhum agendamento com este status nesta visão.').waitFor();
+    await page.locator('#admin-status-filter').selectOption('');
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-admin-mobile.png') });
+  } finally { await context.close(); }
+});
+
+test('admin: services, plans and club requests have separate views; search preserves an unsaved price', async () => {
+  const { context, page } = await openAdmin(true);
+  try {
+    await page.locator('[data-admin-tab=services]').click();
+    await page.getByRole('heading', { name: 'Tratamento' }).waitFor();
+    assert.equal(await page.getByRole('heading', { name: 'Plano fictício' }).isVisible(), false);
+    const price = page.locator('#admin-services-list .record-card').filter({ hasText:'Tratamento' }).locator('[data-srv-price]');
+    await price.fill('42');
+    await page.getByRole('searchbox').fill('corte');
+    assert.equal(await price.isVisible(), false);
+    await page.getByRole('searchbox').fill('estetica');
+    assert.equal(await price.inputValue(), '42');
+    assert.equal(await price.isVisible(), true);
+    await page.locator('[data-admin-tab=plans]').click();
+    await page.getByRole('heading', { name: 'Plano fictício', exact: true }).waitFor();
+    await page.getByText(/Cliente do Clube/).waitFor();
+    assert.equal(await price.isVisible(), false);
+    await page.locator('[data-admin-tab=profile]').click();
+    assert.equal(await page.locator('#seed-catalog-btn').isVisible(), false);
+    await page.getByText('Configuração do catálogo', { exact: true }).click();
+    assert.equal(await page.locator('#seed-catalog-btn').isVisible(), true);
+  } finally { await context.close(); }
+});
+
+test('admin: an unauthorized account cannot load the agenda', async () => {
+  const { context, page } = await openAdmin(false);
+  try {
+    await page.getByText('Acesso ao painel não liberado').waitFor();
+    assert.equal(await page.locator('#admin-panel').isVisible(), false);
+    assert.equal(await page.evaluate(() => window.adminFixture.appointmentReads), 0);
   } finally { await context.close(); }
 });

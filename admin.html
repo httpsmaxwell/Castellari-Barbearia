@@ -12,10 +12,10 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
   <link rel="stylesheet" href="castellari.css?v=25">
-  <link rel="stylesheet" href="admin.css?v=1">
+  <link rel="stylesheet" href="admin.css?v=2">
   <script src="castellari-data.js?v=7" defer></script>
   <script src="castellari.js?v=24" defer></script>
-  <script type="module" src="admin.js?v=9"></script>
+  <script type="module" src="admin.js?v=10"></script>
 </head>
 <body data-page="admin">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -45,7 +45,6 @@
 <section class="page-hero admin-hero">
   <div class="container">
     <h1 class="page-title">Painel da barbearia</h1>
-    <p class="lead">Confira os agendamentos e cuide dos serviços, do Clube e dos horários.</p>
   </div>
 </section>
 <section class="section admin-workspace">
@@ -71,7 +70,8 @@
       <div class="admin-topbar">
         <div class="category-list" role="group" aria-label="Seções do painel">
           <button type="button" class="category-button" data-admin-tab="agenda" aria-pressed="true">Agenda</button>
-          <button type="button" class="category-button" data-admin-tab="catalog" aria-pressed="false">Serviços e planos</button>
+          <button type="button" class="category-button" data-admin-tab="services" aria-pressed="false">Serviços</button>
+          <button type="button" class="category-button" data-admin-tab="plans" aria-pressed="false">Planos</button>
           <button type="button" class="category-button" data-admin-tab="promos" aria-pressed="false">Promoções</button>
           <button type="button" class="category-button" data-admin-tab="profile" aria-pressed="false">Unidade</button>
         </div>
@@ -83,6 +83,14 @@
       <section data-admin-section="agenda" class="booking-block account-section" aria-labelledby="admin-agenda-title">
         <div class="home-preview-heading">
           <h2 id="admin-agenda-title">Agendamentos</h2>
+        </div>
+        <div class="admin-agenda-toolbar">
+          <div class="admin-agenda-views" role="group" aria-label="Visualizar agendamentos">
+            <button type="button" class="category-button" data-agenda-view="today" aria-pressed="true">Hoje <span data-agenda-count="today"></span></button>
+            <button type="button" class="category-button" data-agenda-view="upcoming" aria-pressed="false">Próximos <span data-agenda-count="upcoming"></span></button>
+            <button type="button" class="category-button" data-agenda-view="pending" aria-pressed="false">Pendentes <span data-agenda-count="pending"></span></button>
+            <button type="button" class="category-button" data-agenda-view="history" aria-pressed="false">Histórico</button>
+          </div>
           <select id="admin-status-filter" class="choice-select admin-filter-select" aria-label="Filtrar por status">
             <option value="">Todos os status</option>
             <option value="pending">Aguardando confirmação</option>
@@ -93,26 +101,32 @@
         </div>
         <p id="admin-agenda-feedback" class="auth-feedback" role="status" hidden></p>
         <button type="button" class="button button-small button-outline" data-admin-retry="agenda" hidden>Tentar carregar novamente</button>
-        <div id="admin-appointments-list" class="stack-list"></div>
-
-        <h2 class="admin-subtitle">Solicitações do Clube</h2>
-        <div id="admin-plan-requests-list" class="stack-list"></div>
+        <div id="admin-appointments-list"></div>
       </section>
 
-      <section data-admin-section="catalog" class="booking-block account-section" aria-labelledby="admin-catalog-title" hidden>
+      <section data-admin-section="services" class="booking-block account-section" aria-labelledby="admin-services-title" hidden>
         <div class="home-preview-heading">
-          <div>
-            <h2 id="admin-catalog-title">Serviços e planos</h2>
-            <p class="muted-text">Ajuste os preços, a duração dos serviços e as vagas do Clube.</p>
+          <h2 id="admin-services-title">Serviços</h2>
+          <div class="field admin-service-search" role="search">
+            <label for="admin-service-search">Buscar serviço</label>
+            <input id="admin-service-search" type="search" placeholder="Nome ou categoria" autocomplete="off">
           </div>
-          <button type="button" id="seed-catalog-btn" class="button button-small">Importar catálogo inicial</button>
         </div>
-        <p id="catalog-admin-feedback" class="auth-feedback" role="status" hidden></p>
+        <p id="services-admin-feedback" class="auth-feedback" role="status" hidden></p>
         <button type="button" class="button button-small button-outline" data-admin-retry="catalog" hidden>Tentar carregar novamente</button>
-        <h3 class="admin-subtitle">Planos mensais (vagas)</h3>
-        <div id="admin-plans-list" class="stack-list"></div>
-        <h3 class="admin-subtitle">Serviços</h3>
+        <p id="admin-services-no-results" class="empty-state" role="status" hidden>Nenhum serviço encontrado.</p>
         <div id="admin-services-list" class="stack-list"></div>
+      </section>
+
+      <section data-admin-section="plans" class="booking-block account-section" aria-labelledby="admin-plans-title" hidden>
+        <h2 id="admin-plans-title">Planos mensais</h2>
+        <p id="plans-admin-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="catalog" hidden>Tentar carregar novamente</button>
+        <div id="admin-plans-list" class="stack-list"></div>
+        <h3 class="admin-subtitle">Solicitações do Clube</h3>
+        <p id="admin-plan-requests-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="planRequests" hidden>Tentar carregar novamente</button>
+        <div id="admin-plan-requests-list" class="stack-list"></div>
       </section>
 
       <section data-admin-section="promos" class="booking-block account-section" aria-labelledby="admin-promos-title" hidden>
@@ -170,6 +184,11 @@
         </form>
         <p id="settings-feedback" class="auth-feedback" role="status" hidden></p>
         <button type="button" class="button button-small button-outline" data-admin-retry="profile" hidden>Tentar carregar novamente</button>
+        <details class="admin-catalog-setup">
+          <summary>Configuração do catálogo</summary>
+          <p class="muted-text">A importação pode substituir preços, vagas e horários configurados.</p>
+          <button type="button" id="seed-catalog-btn" class="button button-small button-outline">Importar catálogo inicial</button>
+        </details>
       </section>
     </div>
   </div>
