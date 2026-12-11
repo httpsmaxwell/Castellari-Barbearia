@@ -7,6 +7,7 @@
   let SHOP_SETTINGS = { openingTime: "09:00", closingTime: "20:00", openDays: [1, 2, 3, 4, 5, 6], slotIntervalMinutes: 60 };
   const BOOKING_STORAGE_KEY = "castellari-booking";
   const THEME_STORAGE_KEY = "castellari-theme-preference";
+  const WHATSAPP_URL = data.SHOP_INFO?.whatsappUrl || "https://wa.me/559285803578";
 
   let currentUser = null;
   let currentProfile = null;
@@ -204,39 +205,85 @@
     grid.setAttribute("aria-busy", "false");
   }
 
+  function whatsappLink(message) {
+    return WHATSAPP_URL + "?text=" + encodeURIComponent(message);
+  }
+
+  function initContactShortcut() {
+    const actions = $(".header-actions");
+    if (!actions) return;
+    if (!$("[data-nav=booking]", actions)) {
+      actions.insertAdjacentHTML("afterbegin", '<a class="button button-small" data-nav="booking" href="agendar.html">Agendar horário</a>');
+    }
+    const link = document.createElement("a");
+    link.className = "whatsapp-shortcut";
+    link.href = whatsappLink("Olá! Vim pelo site da Barbearia Castellari e gostaria de saber mais.");
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.setAttribute("aria-label", "Chamar a Barbearia Castellari no WhatsApp");
+    link.textContent = "WhatsApp";
+    actions.append(link);
+  }
+
+  function renderHomeServices() {
+    const grid = $("#home-services-grid");
+    if (!grid) return;
+    const ids = ["corte-tradicional", "barba-tradicional", "barboterapia", "corte-infantil"];
+    const services = ids.map((id) => SERVICES.find((item) => item.id === id)).filter(Boolean);
+    grid.innerHTML = services.map(serviceCard).join("");
+    grid.hidden = services.length === 0;
+  }
+
   function renderPlans() {
     const grid = $("#plans-grid");
     if (!grid) return;
     grid.innerHTML = PLANS.length
-      ? PLANS.map((plan, index) => {
+      ? PLANS.map((plan) => {
           const soldOut = plan.slots === 0 || plan.badge === "Esgotado";
           const badge = soldOut ? "Lista de espera" : (plan.badge || "Clube Castellari");
           const availability = soldOut
             ? "Vagas temporariamente preenchidas"
             : (plan.slots ? plan.slots + " vagas informadas · confirme com a equipe" : "Consulte a equipe");
-          const planParam = encodeURIComponent(plan.id || String(index));
+          const benefits = plan.benefits || [];
+          const barboterapia = SERVICES.find((service) => service.id === "barboterapia");
+          const explainsBarboterapia = barboterapia && normalize([plan.name, ...benefits].join(" ")).includes("barboterapia");
+          const contact = whatsappLink("Olá! Tenho interesse no plano " + plan.name + ". Pode me passar mais informações?");
           return (
             '<article class="plan-card ' + (plan.badgeType === "gold" ? "is-featured" : "") + '">' +
             '<span class="plan-status">' + escapeHTML(badge) + "</span><h3>" + escapeHTML(plan.name) + "</h3>" +
             "<p>" + escapeHTML(plan.days) + '</p><div class="plan-price">' + money(plan.price) + "<span> / mês</span></div>" +
-            "<ul>" + (plan.benefits || []).map((benefit) => "<li>" + escapeHTML(benefit) + "</li>").join("") + "</ul>" +
+            "<ul>" + benefits.map((benefit) => "<li>" + escapeHTML(benefit) + "</li>").join("") + "</ul>" +
+            (explainsBarboterapia ? '<p class="plan-service-note"><strong>Barboterapia:</strong> ' + escapeHTML(barboterapia.desc) + '</p>' : '') +
             '<p class="plan-availability">' + escapeHTML(availability) + "</p>" +
-            '<a class="button ' + (plan.badgeType === "gold" ? "" : "button-outline") + '" href="agendar.html?plano=' + planParam + '">Tenho interesse <span aria-hidden="true">→</span></a></article>'
+            '<div class="plan-contact-actions"><a class="button" target="_blank" rel="noopener" href="' + escapeHTML(contact) + '">Tenho interesse <span aria-hidden="true">→</span></a>' +
+            '<a class="text-link" href="agendar.html">ou agendar um horário</a></div></article>'
           );
         }).join("")
       : '<p class="empty-state">Nenhum plano disponível.</p>';
     grid.setAttribute("aria-busy", "false");
   }
 
-  function renderTeam() {
-    const grid = $("#team-grid");
+  function portrait(person, imageClass, initialsClass) {
+    return '<span class="' + initialsClass + '" aria-hidden="true">' + escapeHTML(person.initials || initials(person.name)) + '</span>' +
+      (person.photo ? '<img class="' + imageClass + '" data-portrait src="' + escapeHTML(person.photo) + '" alt="" loading="lazy">' : '');
+  }
+
+  function revealPortraits(root) {
+    $$("[data-portrait]", root).forEach((image) => {
+      const reveal = () => image.classList.toggle("is-loaded", image.naturalWidth > 0);
+      image.addEventListener("load", reveal, { once: true });
+      if (image.complete) reveal();
+    });
+  }
+
+  function renderTeam(selector, preview = false) {
+    const grid = $(selector);
     if (!grid) return;
-    const people = BARBERS.filter((person) => person.id !== "sem-preferencia");
+    const team = BARBERS.filter((person) => person.id !== "sem-preferencia");
+    const people = preview ? team.slice(0, 3) : team;
     grid.innerHTML = people.length
       ? people.map((person) => {
-          const photoHtml = person.photo
-            ? '<img class="team-photo" src="' + escapeHTML(person.photo) + '" alt="' + escapeHTML(person.name) + '" loading="lazy">'
-            : '<span class="team-monogram" aria-hidden="true">' + escapeHTML(person.initials || initials(person.name)) + "</span>";
+          const photoHtml = portrait(person, "team-photo", "team-monogram");
           const badgeHtml = person.featured
             ? '<span class="team-card-badge">★ Destaque</span>'
             : "";
@@ -245,11 +292,12 @@
             badgeHtml +
             '<div class="team-photo-wrap">' + photoHtml + "</div>" +
             "<h3>" + escapeHTML(person.name) + "</h3><p>" + escapeHTML(person.role) + "</p>" +
-            '<span class="text-link">Agendar com ' + escapeHTML(person.name.split(" ")[0]) + ' <span aria-hidden="true">→</span></span></a>'
+            '<span class="text-link">' + (preview ? 'Agendar com este profissional' : 'Agendar com ' + escapeHTML(person.name.split(" ")[0])) + ' <span aria-hidden="true">→</span></span></a>'
           );
         }).join("")
       : '<p class="empty-state">Nenhum profissional disponível.</p>';
     grid.setAttribute("aria-busy", "false");
+    revealPortraits(grid);
   }
 
   function renderHomePlans() {
@@ -782,9 +830,7 @@
 
     function scrollToActiveStep() {
       const targetEl = $(".booking-stepper") || $("#booking-form");
-      if (!targetEl) return;
-      const top = targetEl.getBoundingClientRect().top + window.scrollY - 16;
-      window.scrollTo({ top: Math.max(0, top), behavior: "instant" });
+      targetEl?.scrollIntoView({ block: "start", behavior: "instant" });
     }
 
     const barberSelect = $("#booking-barber");
@@ -849,9 +895,7 @@
       if (!barbersGrid) return;
       barbersGrid.innerHTML = BARBERS.map((b) => {
         const isSel = barberSelect.value === b.id;
-        const photoHtml = b.photo
-          ? '<img class="barber-card-photo" src="' + escapeHTML(b.photo) + '" alt="' + escapeHTML(b.name) + '" loading="lazy">'
-          : '<span class="barber-card-monogram" aria-hidden="true">' + escapeHTML(b.initials || "★") + "</span>";
+        const photoHtml = portrait(b, "barber-card-photo", "barber-card-monogram");
         const badgeHtml = b.featured
           ? '<span class="barber-card-badge">★ Destaque</span>'
           : "";
@@ -866,6 +910,7 @@
           "</button>"
         );
       }).join("");
+      revealPortraits(barbersGrid);
 
       $$("[data-barber-choice]", barbersGrid).forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -977,18 +1022,14 @@
         return;
       }
       const available = times.filter((time) => !isTimeUnavailable(time, duration));
-      if (!available.length) {
-        const message = times.length ? "Todos os horários desta data estão ocupados. Escolha outro dia." : "Não há horários nesta data para a duração selecionada. Escolha outro dia.";
-        timeRoot.innerHTML = '<p class="empty-state" role="status">' + message + '</p>';
-        timeRoot.setAttribute("aria-busy", "false");
-        return;
-      }
       const availableTimes = new Set(available);
-      timeRoot.innerHTML = times.map((time) => {
+      const allBusy = times.length && !available.length
+        ? '<p class="empty-state booking-all-busy" role="status">Todos os horários desta data estão ocupados. Escolha outro dia.</p>' : '';
+      timeRoot.innerHTML = times.length ? allBusy + times.map((time) => {
         const busy = !availableTimes.has(time);
         const pressed = !busy && selectedTime === time;
-        return '<button type="button" class="choice-button" data-time="' + time + '" aria-pressed="' + String(pressed) + '"' + (busy ? " disabled" : "") + ">" + time + "</button>";
-      }).join("") || '<p class="empty-state">Não há horários que comportem os serviços selecionados.</p>';
+        return '<button type="button" class="choice-button" data-time="' + time + '" aria-pressed="' + String(pressed) + '"' + (busy ? " disabled" : "") + ">" + time + (busy ? '<small>Ocupado</small>' : '') + "</button>";
+      }).join("") : '<p class="empty-state booking-all-busy">Não há horários nesta data para a duração selecionada. Escolha outro dia.</p>';
       timeRoot.setAttribute("aria-busy", "false");
     }
     renderTimeButtons();
@@ -1125,13 +1166,13 @@
       const continueBtn = $("#booking-continue");
       if (continueBtn) {
         continueBtn.textContent = submittingBooking ? "Confirmando…" :
-          currentStep === 4 && contactIsConfirmed() ? "Confirmar →" : "Próximo →";
+          currentStep === 4 ? "Confirmar agendamento" : "Próximo →";
         continueBtn.disabled = submittingBooking;
       }
       const reviewNext = $("#booking-review-next");
-      reviewNext.textContent = submittingBooking ? "Confirmando…" :
-        contactIsConfirmed() ? "Confirmar agendamento →" : "Próximo →";
+      reviewNext.textContent = submittingBooking ? "Confirmando…" : "Confirmar agendamento";
       reviewNext.disabled = submittingBooking;
+      $("#booking-reset").disabled = submittingBooking || !(selected.size || barberSelect.value || selectedDay || selectedTime);
       $("#booking-edit-contact").disabled = submittingBooking;
       if (prevBtn) prevBtn.disabled = submittingBooking || currentStep === 1;
       $("#booking-contact-recap").hidden = !contactIsConfirmed();
@@ -1139,7 +1180,7 @@
       $("#recap-client-phone").textContent = $("#client-phone").value;
       $("#booking-review-hint").textContent = contactIsConfirmed()
         ? "Tudo certo? Confirme abaixo para registrar seu agendamento."
-        : "Confira os detalhes e toque em Próximo para continuar.";
+        : "Confira os detalhes. Se precisar entrar na sua conta ou completar seus dados, você volta a este resumo antes de confirmar.";
 
       if (duplicationAlert) {
         const hasDuplicateCut = services.some(isComboWithCut) && services.some(isStandaloneCut);
@@ -1345,7 +1386,33 @@
       refreshAvailability();
     });
 
-    // Inicializa sempre na etapa correspondente sem bloquear se faltou algo
+    const restored = $("#booking-restored");
+    restored.hidden = !(savedIds.length || (barberSelect.value && barberSelect.value === saved.barberId) || selectedDay);
+    $("#booking-reset").addEventListener("click", () => {
+      selected.clear();
+      barberSelect.value = "";
+      selectedDay = null;
+      selectedTime = null;
+      contactConfirmedUid = null;
+      restored.hidden = true;
+      $("#selected-date-label").textContent = "Horários disponíveis";
+      const url = new URL(location.href);
+      url.searchParams.delete("service");
+      url.searchParams.delete("barber");
+      history.replaceState(history.state, "", url);
+      renderServiceList();
+      renderQuickChoices();
+      renderSelectedChips();
+      updateSelectedCount();
+      renderBarbersGrid();
+      renderDayButtons();
+      persistBooking();
+      refreshAvailability();
+      goToStep(1);
+      $("[data-step-indicator='1']")?.focus({ preventScroll: true });
+    });
+
+    // Inicializa na etapa correspondente à seleção salva ou ao atalho da vitrine.
     let initialStep = 1;
     if (selected.size > 0) {
       if (!barberSelect.value) initialStep = 2;
@@ -1456,7 +1523,7 @@
         const barberText = assignedBarber ? assignedBarber.name : "Primeiro disponível";
         const servText = chosen.map((s) => s.name).join(", ");
         const whatsMsg = `Olá, Barbearia Castellari! Fiz um agendamento pelo site:\n\n👤 *Cliente:* ${clientFirstName}\n✂️ *Serviço(s):* ${servText}\n💈 *Profissional:* ${barberText}\n📅 *Data:* ${bookingDay.full} às ${bookingTime}\n💰 *Valor estimado:* ${money(totalPrice)}\n\nAguardo confirmação!`;
-        whatsBtn.href = "https://wa.me/559285803578?text=" + encodeURIComponent(whatsMsg);
+        whatsBtn.href = whatsappLink(whatsMsg);
       }
 
       try {
@@ -1490,10 +1557,12 @@
   }
 
   function renderAllViews() {
+    renderHomeServices();
     renderHomePlans();
     renderCatalog();
     renderPlans();
-    renderTeam();
+    renderTeam("#team-grid");
+    renderTeam("#home-team-grid", true);
     // Dispara evento para que o initBooking (se ativo) re-renderize catálogo e barbeiros
     window.dispatchEvent(new CustomEvent("castellari:catalog-updated"));
   }
@@ -1578,6 +1647,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initTheme();
+    initContactShortcut();
     initNavigation();
     renderAllViews();
     initBooking();

@@ -10,7 +10,7 @@ const os = require('node:os');
 
 let browser, server, origin;
 before(async () => {
-  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
+  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'equipe.html', 'servicos.html', 'conta.html', 'admin.html', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
   server = createServer(async (req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1);
     if (!allowed.has(file) && !/^img\/equipe\/[a-z0-9-]+\.jpg$/.test(file)) { res.writeHead(404).end(); return; }
@@ -47,7 +47,7 @@ const firebaseFixture = `
     loadCatalogFromFirestore: async () => ({}),
     getBookedTimesForDay: async () => {
       if (fixture.failAvailability) throw new Error('Consulta indisponível.');
-      return [];
+      return fixture.bookedSlots || [];
     },
     signInWithEmail: signIn,
     signInWithGoogle: signIn,
@@ -104,10 +104,8 @@ test('mobile: summary, email login, contact, explicit confirmation and duplicate
   try {
     const recap = await page.locator('.booking-recap-box').innerText();
     assert.equal(await page.locator('#client-name').isVisible(), false);
-    assert.equal(await next.innerText(), 'Próximo →');
-    assert.equal(await next.evaluate(el => getComputedStyle(el.parentElement).position), 'static');
-    const gap = await page.evaluate(() => document.querySelector('#booking-sticky-bar').getBoundingClientRect().top - document.querySelector('#booking-workflow').getBoundingClientRect().bottom);
-    assert.ok(gap >= 0 && gap <= 24, 'Actions should sit directly below the workflow');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
+    assert.equal(await next.evaluate(el => getComputedStyle(el.parentElement).position), 'fixed');
     await next.click();
     await page.getByRole('dialog').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#booking-login-panel').isVisible(), true);
@@ -138,7 +136,7 @@ test('mobile: summary, email login, contact, explicit confirmation and duplicate
     assert.equal(await page.getByRole('dialog').isVisible(), false);
     assert.equal(await page.locator('.booking-recap-box').innerText(), recap);
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
-    assert.equal(await next.innerText(), 'Confirmar →');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-review-mobile.png'), fullPage: true });
     await next.click();
     assert.equal(await next.isDisabled(), true);
@@ -154,12 +152,12 @@ test('desktop: signed-in user skips login, edits contact, and session loss requi
   const { context, page, next, errors } = await openBooking({ desktop: true, signedIn: true, light: true, failProfile: true });
   try {
     assert.equal(await page.locator('.booking-summary').isVisible(), false);
-    const stepperTop = await page.locator('.booking-stepper').evaluate(el => el.getBoundingClientRect().top);
-    assert.ok(stepperTop >= 0 && stepperTop <= 32, 'The active step should open near the top of the notebook viewport');
+    const stepperFits = () => page.locator('.booking-stepper').evaluate(el => el.getBoundingClientRect().top >= document.querySelector('.site-header').getBoundingClientRect().bottom);
+    assert.equal(await stepperFits(), true);
     await page.reload();
     assert.equal(await page.locator('[data-step-indicator="4"]').getAttribute('aria-current'), 'step');
-    const restoredTop = await page.locator('.booking-stepper').evaluate(el => el.getBoundingClientRect().top);
-    assert.ok(restoredTop >= 0 && restoredTop <= 32, 'A restored booking should reopen at its active step');
+    assert.equal(await stepperFits(), true);
+    assert.equal(await page.locator('#booking-restored').isVisible(), true);
     await next.click();
     assert.equal(await page.locator('#booking-login-panel').isVisible(), false);
     assert.equal(await page.locator('#client-name').isVisible(), true);
@@ -170,7 +168,7 @@ test('desktop: signed-in user skips login, edits contact, and session loss requi
     await page.getByRole('button', { name: 'Revisar agendamento' }).click();
     assert.equal(await page.locator('#recap-client-name').innerText(), 'Nome revisado');
     await page.evaluate(() => window.bookingTest.signOut());
-    assert.equal(await next.innerText(), 'Próximo →');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
     await next.click();
     assert.equal(await page.locator('#booking-login-panel').isVisible(), true);
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
@@ -242,7 +240,7 @@ test('mobile: create an email account inside the dialog without losing the selec
     await page.getByRole('button', { name: 'Revisar agendamento' }).click();
     assert.equal(await page.locator('.booking-recap-box').innerText(), recap);
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
-    assert.equal(await next.innerText(), 'Confirmar →');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
@@ -318,7 +316,7 @@ test('mobile: common choices are shown first; the full catalog remains searchabl
   } finally { await context.close(); }
 });
 
-test('mobile: choices fit above persistent navigation and the barber stays selected until Próximo', async () => {
+test('mobile: persistent navigation, scrollable choices and preserved barber choice', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
   try {
     await context.addInitScript(() => { window.bookingTest = { bookings: [] }; });
@@ -330,18 +328,11 @@ test('mobile: choices fit above persistent navigation and the barber stays selec
     });
     const page = await context.newPage();
     await page.goto(origin + '/agendar.html');
-    const visibleAboveNavigation = async selector => page.evaluate(selector => {
-      const bottom = document.querySelector(selector).getBoundingClientRect().bottom;
-      const navigationTop = document.querySelector('#booking-sticky-bar').getBoundingClientRect().top;
-      return bottom <= navigationTop;
-    }, selector);
-    assert.equal(await visibleAboveNavigation('#booking-catalog-toggle'), true);
+    assert.equal(await page.locator('.booking-summary').isVisible(), true);
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-compact-services.png') });
     await page.locator('[data-quick-choice="corte-tradicional"]').click();
-    assert.equal(await visibleAboveNavigation('#booking-catalog-toggle'), true);
     await page.locator('#booking-continue').click();
     assert.equal(await page.locator('#booking-sticky-bar').evaluate(el => getComputedStyle(el).position), 'fixed');
-    assert.equal(await visibleAboveNavigation('[data-barber-choice="sem-preferencia"]'), true);
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-compact-barbers.png') });
     await page.locator('[data-barber-choice="felipe"]').click();
     assert.equal(await page.locator('[data-booking-step="2"]').isVisible(), true);
@@ -350,11 +341,10 @@ test('mobile: choices fit above persistent navigation and the barber stays selec
     await page.locator('[data-day]').first().click();
     await page.locator('[data-time]:not([disabled])').first().click();
     assert.equal(await page.locator('#booking-sticky-bar').evaluate(el => getComputedStyle(el).position), 'fixed');
-    assert.equal(await visibleAboveNavigation('#booking-times'), true);
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-compact-times.png') });
     assert.equal(await page.locator('[data-booking-step="3"]').isVisible(), true);
     await page.setViewportSize({ width: 390, height: 844 });
-    assert.equal(await page.locator('#booking-sticky-bar').evaluate(el => getComputedStyle(el).position), 'static');
+    assert.equal(await page.locator('#booking-sticky-bar').evaluate(el => getComputedStyle(el).position), 'fixed');
     assert.equal(await page.locator('.site-footer').isVisible(), false);
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-times-tall-mobile.png') });
   } finally { await context.close(); }
@@ -384,7 +374,7 @@ test('mobile: password recovery sends the email and keeps the selected booking',
   } finally { await context.close(); }
 });
 
-test('homepage: booking stays prominent and two plans replace the service and team previews', async () => {
+test('homepage: catalog and team previews, two plans and direct contact', async () => {
   const context = await browser.newContext({ viewport: { width: 390, height: 700 }, reducedMotion: 'reduce' });
   try {
     await context.addInitScript(() => { window.bookingTest = { bookings: [] }; });
@@ -400,8 +390,10 @@ test('homepage: booking stays prominent and two plans replace the service and te
     await page.goto(origin + '/index.html');
     assert.equal(await page.locator('.hero-booking-button').getAttribute('href'), 'agendar.html');
     assert.equal(await page.locator('.hero-actions a[href="#clube"]').count(), 1);
-    assert.equal(await page.locator('#featured-services').count(), 0);
-    assert.equal(await page.locator('#home-team-preview').count(), 0);
+    assert.deepEqual(await page.locator('#home-services-grid h3').allTextContents(), ['Corte', 'Barba', 'Barboterapia', 'Corte Infantil']);
+    assert.equal(await page.locator('#home-services-grid a').first().getAttribute('href'), 'agendar.html?service=corte-tradicional');
+    assert.ok(await page.locator('#home-team-grid a[href^="agendar.html?barber="]').count());
+    assert.equal(await page.locator('.home-faq details').count(), 5);
     assert.deepEqual(await page.locator('.home-club-card h3').allTextContents(), ['ESSENCIAL - Corte', 'ESSENCIAL - Corte + Barba']);
     assert.equal(await page.locator('.home-club-plan-label').count(), 2);
     assert.equal(await page.locator('.home-club-benefit').first().isVisible(), false);
@@ -417,7 +409,12 @@ test('homepage: booking stays prominent and two plans replace the service and te
     await page.setViewportSize({ width: 390, height: 700 });
     await page.locator('#home-club-all-link').click();
     assert.equal(await page.locator('h1').innerText(), 'Planos mensais');
+    await page.locator('.plan-card h3').nth(5).waitFor();
     assert.equal(await page.locator('.plan-card h3').count(), 6);
+    const contact = new URL(await page.locator('.plan-contact-actions .button').first().getAttribute('href'));
+    assert.equal(contact.origin + contact.pathname, 'https://wa.me/559285803578');
+    const firstPlan = await page.locator('.plan-card h3').first().innerText();
+    assert.equal(contact.searchParams.get('text'), `Olá! Tenho interesse no plano ${firstPlan}. Pode me passar mais informações?`);
     await page.goto(origin + '/index.html');
     await page.setViewportSize({ width: 1280, height: 900 });
     const cards = await page.locator('.home-club-card').evaluateAll(items => items.map(item => item.getBoundingClientRect().top));
@@ -425,5 +422,64 @@ test('homepage: booking stays prominent and two plans replace the service and te
     assert.equal(await page.locator('.home-club-benefit').first().isVisible(), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('booking: occupied slots are disabled and a restored selection can be cleared', async () => {
+  const { context, page } = await openBooking({ bookedSlots: [{ barberId: 'felipe', time: '09:00' }] });
+  try {
+    await page.reload();
+    assert.equal(await page.locator('#booking-restored').isVisible(), true);
+    await page.locator('#booking-prev').click();
+    const occupied = page.locator('[data-time="09:00"]').filter({ hasText: 'Ocupado' });
+    await occupied.waitFor();
+    assert.equal(await occupied.isDisabled(), true);
+    await page.getByRole('button', { name: 'Limpar seleção' }).click();
+    await page.reload();
+    assert.equal(await page.locator('#booking-restored').isVisible(), false);
+    assert.equal(await page.locator('[data-booking-step="1"]').isVisible(), true);
+    assert.equal(await page.locator('[data-quick-choice="corte-tradicional"]').getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('#booking-reset').isDisabled(), true);
+  } finally { await context.close(); }
+});
+
+test('compact layouts: shared contact, sticky header and no horizontal overflow in both themes', async () => {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    await context.addInitScript(() => { window.bookingTest = { bookings: [] }; });
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname === '/castellari-firebase.js') return route.fulfill({ contentType: 'text/javascript', body: firebaseFixture });
+      return route.continue();
+    });
+    const page = await context.newPage();
+    for (const width of [360, 390, 412]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const route of ['index', 'servicos', 'equipe', 'planos', 'agendar', 'conta', 'admin']) {
+        await page.goto(`${origin}/${route}.html`);
+        for (const theme of ['dark', 'light']) {
+          const activeTheme = await page.locator('html').getAttribute('data-theme');
+          if ((activeTheme || 'dark') !== theme) await page.locator('[data-theme-toggle]').click();
+          const position = await page.evaluate(() => {
+            window.scrollTo({ top: 500, behavior: 'instant' });
+            const header = document.querySelector('.site-header').getBoundingClientRect();
+            const booking = document.querySelector('.header-actions [data-nav=booking]').getBoundingClientRect();
+            const contact = document.querySelector('.whatsapp-shortcut').getBoundingClientRect();
+            const menu = document.querySelector('[data-menu-toggle]').getBoundingClientRect();
+            const main = document.querySelector('main');
+            return {
+              overflow: Math.max(document.documentElement.scrollWidth, main.scrollWidth) > innerWidth,
+              header: Math.round(header.top),
+              bookingVisible: booking.top >= 0 && booking.right <= innerWidth && booking.height >= 44,
+              contactVisible: contact.top >= 0 && contact.right <= innerWidth && contact.bottom <= innerHeight && contact.height >= 44,
+              menuVisible: menu.top >= 0 && menu.right <= innerWidth && menu.height >= 44,
+              overlap: booking.left < contact.right && booking.right > contact.left && booking.top < contact.bottom && booking.bottom > contact.top,
+            };
+          });
+          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: true, contactVisible: true, menuVisible: true, overlap: false }, `${route} ${width}px ${theme}`);
+        }
+      }
+    }
   } finally { await context.close(); }
 });

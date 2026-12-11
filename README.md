@@ -8,13 +8,13 @@ Site da Barbearia Castellari, em Manaus, para conhecer os serviços e planos men
 
 - **Agendamento em quatro etapas:** serviços, profissional, data e horário, e revisão. Os serviços podem ser combinados; seis opções frequentes aparecem primeiro, com acesso ao catálogo completo.
 - **Confirmação com conta:** quem ainda não entrou pode usar Google ou e-mail e senha, criar uma conta ou recuperar a senha sem perder a seleção. Depois de informar nome e WhatsApp, volta ao resumo para confirmar a reserva.
-- **Clube Castellari:** a página inicial apresenta dois exemplos de assinatura mensal e encaminha para a comparação dos seis planos. O formulário registra uma **solicitação de interesse**; não contrata nem cobra a assinatura automaticamente.
+- **Clube Castellari:** a página inicial apresenta duas assinaturas e encaminha para a comparação dos seis planos. Na página do Clube, “Tenho interesse” abre o WhatsApp com o nome do plano na mensagem. Os links antigos de interesse continuam disponíveis.
 - **Área do cliente:** autenticação, histórico de agendamentos e promoções elegíveis.
 - **Painel administrativo:** gestão de agenda, catálogo, promoções e configurações, sujeita às permissões do Firestore.
 
 | Página | Finalidade |
 | --- | --- |
-| [`index.html`](index.html) | Apresentação, agendamento e destaque dos planos mensais |
+| [`index.html`](index.html) | Apresentação, serviços e equipe em destaque, planos, localização e perguntas frequentes |
 | [`servicos.html`](servicos.html) | Catálogo de serviços com busca e filtros |
 | [`planos.html`](planos.html) | Planos mensais do Clube Castellari |
 | [`equipe.html`](equipe.html) | Profissionais |
