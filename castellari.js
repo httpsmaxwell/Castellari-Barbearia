@@ -223,6 +223,9 @@
     link.setAttribute("aria-label", "Chamar a Barbearia Castellari no WhatsApp");
     link.textContent = "WhatsApp";
     actions.append(link);
+    const menuLink = link.cloneNode(true);
+    menuLink.className = "mobile-contact-link";
+    $(".mobile-panel")?.append(menuLink);
   }
 
   function renderHomeServices() {
@@ -528,6 +531,7 @@
 
     let selectedDay = days.find((day) => day.iso === saved.selectedDayIso) || null;
     let selectedTime = timeSlotsForDuration(0).includes(saved.selectedTime) ? saved.selectedTime : null;
+    let automaticallySelectedDay = false;
 
     const serviceRoot = $("#booking-services");
     const quickChoicesRoot = $("#booking-quick-choices");
@@ -654,6 +658,7 @@
       const id = button.dataset.quickChoice;
       if (selected.has(id)) selected.delete(id);
       else selected.add(id);
+      if (automaticallySelectedDay) setBookingDay(null);
       clearBookingAlert();
       updateSelectedCount();
       renderSelectedChips();
@@ -887,13 +892,16 @@
       });
 
       updateSummary();
+      if (currentStep === 3 && !selectedDay && !availabilityPending) refreshAvailability();
+      if (currentStep < 3 && !selectedDay && availabilityPending) refreshAvailability();
       if (scroll) scrollToActiveStep();
     }
 
     const barbersGrid = $("#booking-barbers-grid");
     function renderBarbersGrid() {
       if (!barbersGrid) return;
-      barbersGrid.innerHTML = BARBERS.map((b) => {
+      const options = [...BARBERS.filter((person) => person.id === "sem-preferencia"), ...BARBERS.filter((person) => person.id !== "sem-preferencia")];
+      barbersGrid.innerHTML = options.map((b) => {
         const isSel = barberSelect.value === b.id;
         const photoHtml = portrait(b, "barber-card-photo", "barber-card-monogram");
         const badgeHtml = b.featured
@@ -914,7 +922,10 @@
 
       $$("[data-barber-choice]", barbersGrid).forEach((btn) => {
         btn.addEventListener("click", () => {
-          if (barberSelect.value !== btn.dataset.barberChoice) selectedTime = null;
+          if (barberSelect.value !== btn.dataset.barberChoice) {
+            selectedTime = null;
+            if (automaticallySelectedDay) setBookingDay(null);
+          }
           barberSelect.value = btn.dataset.barberChoice;
           renderBarbersGrid();
           $$("[data-barber-choice]", barbersGrid).find((item) => item.dataset.barberChoice === barberSelect.value)?.focus();
@@ -965,6 +976,17 @@
         '<button type="button" class="choice-button" data-day="' + day.iso + '" aria-label="' + escapeHTML(day.full) + '" aria-pressed="' + String(Boolean(selectedDay && selectedDay.iso === day.iso)) + '">' + escapeHTML(day.label) + "</button>"
       ).join("") || '<p class="empty-state">Não há datas disponíveis na agenda configurada.</p>';
       dayRoot.setAttribute("aria-busy", "false");
+      updateDaySelection();
+    }
+    function updateDaySelection() {
+      $$('[data-day]', dayRoot).forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.day === selectedDay?.iso)));
+      $("#selected-date-label").textContent = selectedDay ? "Horários em " + selectedDay.full + ":" : "Horários disponíveis";
+    }
+    function setBookingDay(day, automatic = false) {
+      if (selectedDay?.iso !== day?.iso) selectedTime = null;
+      selectedDay = day;
+      automaticallySelectedDay = automatic;
+      updateDaySelection();
     }
     renderDayButtons();
 
@@ -972,10 +994,16 @@
     let bookedSlots = [];
     let availabilityReady = false;
     let availabilityError = false;
+    let availabilityPending = false;
     let availabilityRequest = 0;
 
-    function isTimeUnavailable(time, duration) {
-      if (!availabilityReady) return true;
+    function bookingBarberIds() {
+      return barberSelect.value === "sem-preferencia"
+        ? BARBERS.filter((person) => person.id !== "sem-preferencia" && person.active !== false).map((person) => person.id)
+        : [barberSelect.value].filter(Boolean);
+    }
+
+    function isTimeUnavailable(time, duration, slots = bookedSlots, barberIds = bookingBarberIds()) {
       const interval = [15, 30, 60].includes(Number(SHOP_SETTINGS.slotIntervalMinutes))
         ? Number(SHOP_SETTINGS.slotIntervalMinutes)
         : 60;
@@ -985,12 +1013,9 @@
       for (let minute = start; minute < start + Math.max(interval, duration); minute += interval) {
         blocks.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
       }
-      const barberIds = barberSelect.value === "sem-preferencia"
-        ? BARBERS.filter((person) => person.id !== "sem-preferencia" && person.active !== false).map((person) => person.id)
-        : [barberSelect.value];
       if (!barberIds.length) return true;
       return barberIds.every((barberId) => blocks.some((block) =>
-        bookedSlots.some((slot) => slot.barberId === barberId && slot.time === block)
+        slots.some((slot) => slot.barberId === barberId && slot.time === block)
       ));
     }
 
@@ -998,11 +1023,6 @@
       const duration = chosenServices().reduce((sum, service) => sum + Number(service.duration || 0), 0);
       const times = timeSlotsForDuration(duration);
       if (selectedTime && !times.includes(selectedTime)) selectedTime = null;
-      if (!selectedDay) {
-        timeRoot.innerHTML = '<p class="empty-state">Selecione uma data para consultar os horários.</p>';
-        timeRoot.setAttribute("aria-busy", "false");
-        return;
-      }
       if (!fb()) {
         timeRoot.innerHTML = '<p class="empty-state">A agenda está temporariamente indisponível. Atualize a página ou fale com a barbearia.</p>';
         timeRoot.setAttribute("aria-busy", "false");
@@ -1016,9 +1036,16 @@
         timeRoot.setAttribute("aria-busy", "false");
         return;
       }
-      if (!availabilityReady) {
-        timeRoot.innerHTML = '<p class="empty-state">Consultando horários disponíveis…</p>';
+      if (availabilityPending) {
+        const message = selectedDay ? "Consultando horários disponíveis…" : "Buscando a primeira data com vaga…";
+        timeRoot.innerHTML = '<p class="empty-state" role="status">' + message + '</p>';
         timeRoot.setAttribute("aria-busy", "true");
+        return;
+      }
+      if (!selectedDay || !availabilityReady) {
+        const message = availabilityReady ? "Nenhum horário livre nas datas exibidas." : "Selecione uma data para consultar os horários.";
+        timeRoot.innerHTML = '<p class="empty-state" role="status">' + message + '</p>';
+        timeRoot.setAttribute("aria-busy", "false");
         return;
       }
       const available = times.filter((time) => !isTimeUnavailable(time, duration));
@@ -1036,64 +1063,62 @@
 
     async function refreshAvailability() {
       const requestId = ++availabilityRequest;
-      if (!selectedDay || !fb()) {
-        bookedSlots = [];
-        availabilityReady = false;
-        availabilityError = false;
+      const api = fb();
+      const candidates = selectedDay ? [selectedDay] : currentStep === 3 ? days : [];
+      const barberIds = bookingBarberIds();
+      availabilityReady = false;
+      availabilityPending = false;
+      availabilityError = false;
+      if (!candidates.length || !api || !barberIds.length) {
         renderTimeButtons();
         return;
       }
-      availabilityReady = false;
-      availabilityError = false;
       if (navigator.onLine === false) {
         availabilityError = true;
         renderTimeButtons();
         return;
       }
+      availabilityPending = true;
       renderTimeButtons();
       try {
-        const dateIso = selectedDay.iso;
-        const barberId = barberSelect.value;
-        const barberIds = barberId === "sem-preferencia"
-          ? BARBERS.filter((person) => person.id !== "sem-preferencia" && person.active !== false).map((person) => person.id)
-          : [barberId];
-        const interval = [15, 30, 60].includes(Number(SHOP_SETTINGS.slotIntervalMinutes))
-          ? Number(SHOP_SETTINGS.slotIntervalMinutes)
-          : 60;
-        const opening = clockMinutes(SHOP_SETTINGS.openingTime, 540);
-        const closing = clockMinutes(SHOP_SETTINGS.closingTime, 1200);
-        const slotTimes = [];
-        for (let minute = opening; minute < closing; minute += interval) {
-          slotTimes.push(`${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`);
+        const duration = chosenServices().reduce((sum, service) => sum + Number(service.duration || 0), 0);
+        const times = timeSlotsForDuration(duration);
+        const slots = timeSlotsForDuration();
+        if (!times.length && !selectedDay) {
+          availabilityPending = false;
+          availabilityReady = true;
+          renderTimeButtons();
+          return;
         }
-        const result = await fb().getBookedTimesForDay(dateIso, barberIds, slotTimes);
-        if (requestId !== availabilityRequest) return;
-        const priorSelectedTime = selectedTime;
-        bookedSlots = result;
+        for (const day of candidates) {
+          const result = await api.getBookedTimesForDay(day.iso, barberIds, slots);
+          if (requestId !== availabilityRequest) return;
+          if (!selectedDay && !times.some((time) => !isTimeUnavailable(time, duration, result, barberIds))) continue;
+          if (!selectedDay) setBookingDay(day, true);
+          bookedSlots = result;
+          if (selectedTime && (!times.includes(selectedTime) || isTimeUnavailable(selectedTime, duration))) selectedTime = null;
+          break;
+        }
+        availabilityPending = false;
         availabilityReady = true;
         renderTimeButtons();
-        if (priorSelectedTime && selectedTime && isTimeUnavailable(selectedTime, chosenServices().reduce((sum, service) => sum + Number(service.duration || 0), 0))) {
-          selectedTime = null;
-          persistBooking();
-          updateSummary();
-        } else if (priorSelectedTime && !selectedTime) {
-          persistBooking();
-          updateSummary();
-        }
+        persistBooking();
+        updateSummary();
       } catch (_) {
         if (requestId !== availabilityRequest) return;
-        availabilityReady = false;
+        availabilityPending = false;
         availabilityError = true;
         renderTimeButtons();
       }
     }
 
     window.addEventListener("offline", () => {
-      if (selectedDay && !submittingBooking) refreshAvailability();
+      if ((selectedDay || currentStep === 3) && !submittingBooking) refreshAvailability();
     });
     window.addEventListener("online", () => {
-      if (selectedDay && !submittingBooking && !$("#booking-workflow").hidden) refreshAvailability();
+      if ((selectedDay || currentStep === 3) && !submittingBooking && !$("#booking-workflow").hidden) refreshAvailability();
     });
+    if (!fb()) window.addEventListener("castellari:firebase-ready", () => refreshAvailability(), { once: true });
 
     timeRoot.addEventListener("click", (event) => {
       if (event.target.closest("[data-retry-availability]")) refreshAvailability();
@@ -1102,8 +1127,7 @@
     window.addEventListener("castellari:schedule-updated", () => {
       const previousIso = selectedDay && selectedDay.iso;
       days = upcomingDays();
-      selectedDay = days.find((day) => day.iso === previousIso) || null;
-      if (!selectedDay) selectedTime = null;
+      setBookingDay(automaticallySelectedDay ? null : days.find((day) => day.iso === previousIso) || null);
       renderDayButtons();
       renderTimeButtons();
       persistBooking();
@@ -1115,7 +1139,7 @@
       writeStorageJSON(BOOKING_STORAGE_KEY, {
         selectedServiceIds: [...selected],
         barberId: barberSelect.value,
-        selectedDayIso: selectedDay ? selectedDay.iso : null,
+        selectedDayIso: selectedDay && !automaticallySelectedDay ? selectedDay.iso : null,
         selectedTime,
       });
     };
@@ -1164,15 +1188,19 @@
       }
 
       const continueBtn = $("#booking-continue");
+      const reviewLabel = submittingBooking ? "Confirmando…" : contactIsConfirmed() ? "Confirmar agendamento" : currentUser ? "Revisar meus dados" : "Entrar para continuar";
+      const mobileTotal = $("#booking-mobile-total");
+      mobileTotal.hidden = currentStep === 4 || !services.length;
+      mobileTotal.textContent = mobileTotal.hidden ? "" : duration + " min · " + money(total);
       if (continueBtn) {
-        continueBtn.textContent = submittingBooking ? "Confirmando…" :
-          currentStep === 4 ? "Confirmar agendamento" : "Próximo →";
+        continueBtn.textContent = currentStep === 4 ? reviewLabel : "Próximo →";
         continueBtn.disabled = submittingBooking;
       }
       const reviewNext = $("#booking-review-next");
-      reviewNext.textContent = submittingBooking ? "Confirmando…" : "Confirmar agendamento";
+      reviewNext.textContent = reviewLabel;
       reviewNext.disabled = submittingBooking;
-      $("#booking-reset").disabled = submittingBooking || !(selected.size || barberSelect.value || selectedDay || selectedTime);
+      $("#booking-reset").hidden = !(selected.size || barberSelect.value || selectedDay || selectedTime);
+      $("#booking-reset").disabled = submittingBooking;
       $("#booking-edit-contact").disabled = submittingBooking;
       if (prevBtn) prevBtn.disabled = submittingBooking || currentStep === 1;
       $("#booking-contact-recap").hidden = !contactIsConfirmed();
@@ -1193,6 +1221,7 @@
       if (!input) return;
       if (input.checked) selected.add(input.value);
       else selected.delete(input.value);
+      if (automaticallySelectedDay) setBookingDay(null);
       const label = input.closest(".booking-choice");
       if (label) label.classList.toggle("is-checked", input.checked);
       clearBookingAlert();
@@ -1209,6 +1238,7 @@
         chosenServices().filter(isStandaloneCut).forEach((service) => {
           selected.delete(service.id);
         });
+        if (automaticallySelectedDay) setBookingDay(null);
         updateSelectedCount();
         renderSelectedChips();
         renderServiceList();
@@ -1228,13 +1258,7 @@
     dayRoot.addEventListener("click", (event) => {
       const button = event.target.closest("[data-day]");
       if (!button) return;
-      if (selectedDay?.iso !== button.dataset.day) selectedTime = null;
-      selectedDay = days.find((day) => day.iso === button.dataset.day) || null;
-      $$("[data-day]", dayRoot).forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
-      const dateLabel = $("#selected-date-label");
-      if (dateLabel && selectedDay) {
-        dateLabel.textContent = "Horários em " + selectedDay.full + ":";
-      }
+      setBookingDay(days.find((day) => day.iso === button.dataset.day) || null);
       clearBookingAlert();
       persistBooking();
       updateSummary();
@@ -1245,6 +1269,7 @@
       const button = event.target.closest("[data-time]");
       if (!button || button.disabled) return;
       selectedTime = button.dataset.time;
+      automaticallySelectedDay = false;
       $$("[data-time]", timeRoot).forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       clearBookingAlert();
       persistBooking();
@@ -1253,6 +1278,8 @@
 
     barberSelect.addEventListener("change", () => {
       clearBookingAlert();
+      selectedTime = null;
+      if (automaticallySelectedDay) setBookingDay(null);
       renderBarbersGrid();
       persistBooking();
       updateSummary();
@@ -1380,6 +1407,7 @@
       renderQuickChoices();
       populateBarberSelect(barberSelect.value);
       if (!barberSelect.value) selectedTime = null;
+      if (automaticallySelectedDay) setBookingDay(null);
       renderBarbersGrid();
       persistBooking();
       updateSummary();
@@ -1391,11 +1419,9 @@
     $("#booking-reset").addEventListener("click", () => {
       selected.clear();
       barberSelect.value = "";
-      selectedDay = null;
-      selectedTime = null;
+      setBookingDay(null);
       contactConfirmedUid = null;
       restored.hidden = true;
-      $("#selected-date-label").textContent = "Horários disponíveis";
       const url = new URL(location.href);
       url.searchParams.delete("service");
       url.searchParams.delete("barber");
@@ -1422,7 +1448,7 @@
     goToStep(initialStep, false);
     persistBooking();
     updateSummary();
-    refreshAvailability();
+    if (initialStep === 4 || (initialStep === 3 && selectedDay)) refreshAvailability();
     if (initialStep > 1) scrollToActiveStep();
 
     form.addEventListener("submit", async (event) => {

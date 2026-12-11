@@ -17,10 +17,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
-  <link rel="stylesheet" href="castellari.css?v=24">
+  <link rel="stylesheet" href="castellari.css?v=25">
   <script src="castellari-data.js?v=7" defer></script>
   <script type="module" src="castellari-firebase.js?v=10"></script>
-  <script src="castellari.js?v=23" defer></script>
+  <script src="castellari.js?v=24" defer></script>
 </head>
 <body data-page="booking">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -74,7 +74,7 @@
       </ol>
       <div class="booking-draft">
         <p id="booking-restored" role="status" hidden>Recuperei sua seleção anterior. Confira os dados antes de confirmar.</p>
-        <button class="button button-outline button-small" id="booking-reset" type="button">Limpar seleção</button>
+        <button class="text-link" id="booking-reset" type="button" hidden>Limpar seleção</button>
       </div>
 
       <!-- Etapa 01: Serviços -->
@@ -162,7 +162,7 @@
 
         <div class="step-nav-row">
           <button type="button" class="button button-outline" data-step-back="3">← Voltar</button>
-          <button class="button submit-booking" id="booking-review-next" type="submit">Confirmar agendamento</button>
+          <button class="button submit-booking" id="booking-review-next" type="submit">Entrar para continuar</button>
         </div>
       </section>
       <p id="booking-error" class="booking-error" role="alert" hidden></p>
@@ -170,6 +170,7 @@
     <aside class="booking-summary" aria-live="polite"><span class="demo-label">Resumo do atendimento</span><h2>Seu atendimento</h2><div class="summary-line"><span>Serviços</span><strong id="summary-services">Selecione um serviço</strong></div><div class="summary-line"><span>Profissional</span><strong id="summary-professional">Escolha um profissional</strong></div><div class="summary-line"><span>Data e horário</span><strong id="summary-date">Escolha data e horário</strong></div><div class="summary-line"><span>Duração estimada</span><strong id="summary-duration">—</strong></div><div class="summary-total"><span>Valor estimado</span><strong id="summary-total">R$ 0,00</strong></div></aside>
   </div>
   <div class="booking-sticky-bar" id="booking-sticky-bar">
+    <p id="booking-mobile-total" aria-live="polite" hidden></p>
     <button class="button button-outline" id="booking-prev" type="button">← Voltar</button>
     <button class="button" id="booking-continue" type="button">Próximo →</button>
   </div>

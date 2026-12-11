@@ -106,3 +106,11 @@ body:is([data-page="services"], [data-page="team"], [data-page="plans"]) .page-h
   .catalog-section .service-bottom { gap: .45rem; align-items: center; }
   .catalog-section .service-choose { padding-inline: .55rem; }
 }
+
+@media (max-width: 520px) {
+  body:is([data-page="services"], [data-page="team"], [data-page="plans"]) .page-hero { padding-block: 1.25rem; }
+  .catalog-section .catalog-tools { padding: .75rem; }
+  .catalog-section .category-list { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; padding: 3px; }
+  .catalog-section .category-button { flex: none; min-height: 44px; }
+  .catalog-section .catalog-note { padding: .75rem; margin-bottom: .85rem; }
+}

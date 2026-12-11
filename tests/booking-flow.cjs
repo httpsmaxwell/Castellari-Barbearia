@@ -45,8 +45,12 @@ const firebaseFixture = `
       return { name: 'Cliente Teste', phone: '' };
     },
     loadCatalogFromFirestore: async () => ({}),
-    getBookedTimesForDay: async () => {
+    getBookedTimesForDay: async (date, ids, times) => {
+      (fixture.availabilityDates ||= []).push(date);
       if (fixture.failAvailability) throw new Error('Consulta indisponível.');
+      if (fixture.allDaysBusy || (fixture.firstDayBusy && date === fixture.availabilityDates[0])) {
+        return ids.flatMap(barberId => times.map(time => ({ barberId, time })));
+      }
       return fixture.bookedSlots || [];
     },
     signInWithEmail: signIn,
@@ -91,7 +95,7 @@ async function openBooking(options = {}) {
   await page.locator(options.desktop ? '#btn-step-1-next' : '#booking-continue').click();
   await page.locator('[data-barber-choice="felipe"]').click();
   await page.locator(options.desktop ? '#btn-step-2-next' : '#booking-continue').click();
-  await page.locator('[data-day]').first().click();
+  if (options.stopAtTimes) return { context, page, errors };
   await page.locator('[data-time]:not([disabled])').first().click();
   await page.locator(options.desktop ? '#btn-step-3-next' : '#booking-continue').click();
   await page.locator('[data-booking-step="4"]').waitFor({ state: 'visible' });
@@ -104,7 +108,7 @@ test('mobile: summary, email login, contact, explicit confirmation and duplicate
   try {
     const recap = await page.locator('.booking-recap-box').innerText();
     assert.equal(await page.locator('#client-name').isVisible(), false);
-    assert.equal(await next.innerText(), 'Confirmar agendamento');
+    assert.equal(await next.innerText(), 'Entrar para continuar');
     assert.equal(await next.evaluate(el => getComputedStyle(el.parentElement).position), 'fixed');
     await next.click();
     await page.getByRole('dialog').waitFor({ state: 'visible' });
@@ -168,7 +172,7 @@ test('desktop: signed-in user skips login, edits contact, and session loss requi
     await page.getByRole('button', { name: 'Revisar agendamento' }).click();
     assert.equal(await page.locator('#recap-client-name').innerText(), 'Nome revisado');
     await page.evaluate(() => window.bookingTest.signOut());
-    assert.equal(await next.innerText(), 'Confirmar agendamento');
+    assert.equal(await next.innerText(), 'Entrar para continuar');
     await next.click();
     assert.equal(await page.locator('#booking-login-panel').isVisible(), true);
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
@@ -328,10 +332,13 @@ test('mobile: persistent navigation, scrollable choices and preserved barber cho
     });
     const page = await context.newPage();
     await page.goto(origin + '/agendar.html');
-    assert.equal(await page.locator('.booking-summary').isVisible(), true);
+    assert.equal(await page.locator('.booking-summary').isVisible(), false);
+    assert.equal(await page.locator('#booking-reset').isVisible(), false);
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-compact-services.png') });
     await page.locator('[data-quick-choice="corte-tradicional"]').click();
+    assert.match(await page.locator('#booking-mobile-total').innerText(), /40 min.*50,00/);
     await page.locator('#booking-continue').click();
+    assert.equal(await page.locator('[data-barber-choice]').first().getAttribute('data-barber-choice'), 'sem-preferencia');
     assert.equal(await page.locator('#booking-sticky-bar').evaluate(el => getComputedStyle(el).position), 'fixed');
     await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-compact-barbers.png') });
     await page.locator('[data-barber-choice="felipe"]').click();
@@ -439,7 +446,7 @@ test('booking: occupied slots are disabled and a restored selection can be clear
     assert.equal(await page.locator('#booking-restored').isVisible(), false);
     assert.equal(await page.locator('[data-booking-step="1"]').isVisible(), true);
     assert.equal(await page.locator('[data-quick-choice="corte-tradicional"]').getAttribute('aria-pressed'), 'false');
-    assert.equal(await page.locator('#booking-reset').isDisabled(), true);
+    assert.equal(await page.locator('#booking-reset').isVisible(), false);
   } finally { await context.close(); }
 });
 
@@ -467,19 +474,50 @@ test('compact layouts: shared contact, sticky header and no horizontal overflow 
             const booking = document.querySelector('.header-actions [data-nav=booking]').getBoundingClientRect();
             const contact = document.querySelector('.whatsapp-shortcut').getBoundingClientRect();
             const menu = document.querySelector('[data-menu-toggle]').getBoundingClientRect();
+            const logo = document.querySelector('.header-row .brand').getBoundingClientRect();
             const main = document.querySelector('main');
             return {
               overflow: Math.max(document.documentElement.scrollWidth, main.scrollWidth) > innerWidth,
               header: Math.round(header.top),
               bookingVisible: booking.top >= 0 && booking.right <= innerWidth && booking.height >= 44,
-              contactVisible: contact.top >= 0 && contact.right <= innerWidth && contact.bottom <= innerHeight && contact.height >= 44,
+              contactOverContent: contact.height > 0,
               menuVisible: menu.top >= 0 && menu.right <= innerWidth && menu.height >= 44,
-              overlap: booking.left < contact.right && booking.right > contact.left && booking.top < contact.bottom && booking.bottom > contact.top,
+              brandOverlap: logo.right > (booking.width ? booking.left : document.querySelector('[data-theme-toggle]').getBoundingClientRect().left),
             };
           });
-          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: true, contactVisible: true, menuVisible: true, overlap: false }, `${route} ${width}px ${theme}`);
+          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: route !== 'agendar', contactOverContent: false, menuVisible: true, brandOverlap: false }, `${route} ${width}px ${theme}`);
+          await page.locator('[data-menu-toggle]').click();
+          assert.equal(await page.locator('.mobile-contact-link').isVisible(), true);
+          await page.locator('[data-menu-toggle]').click();
         }
       }
     }
+  } finally { await context.close(); }
+});
+
+test('availability opens the first day with a slot and keeps the time unselected', async () => {
+  const { context, page } = await openBooking({ firstDayBusy: true, stopAtTimes: true });
+  try {
+    await page.locator('[data-time]:enabled').first().waitFor();
+    assert.equal(await page.locator('[data-day]').first().getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.locator('[data-day]').nth(1).getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-time][aria-pressed="true"]').count(), 0);
+    await page.locator('[data-day]').first().click();
+    await page.locator('[data-time]:disabled').first().waitFor();
+    assert.equal(await page.locator('[data-day]').first().getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-time]:enabled').count(), 0);
+  } finally { await context.close(); }
+});
+
+test('availability distinguishes a failed lookup from a fully booked schedule', async () => {
+  const { context, page } = await openBooking({ failAvailability: true, allDaysBusy: true, stopAtTimes: true });
+  try {
+    const retry = page.getByRole('button', { name: 'Tentar novamente' });
+    await retry.waitFor();
+    await page.evaluate(() => { window.bookingTest.failAvailability = false; });
+    await retry.click();
+    await page.getByText('Nenhum horário livre nas datas exibidas.').waitFor();
+    assert.equal(await page.locator('[data-day][aria-pressed="true"]').count(), 0);
+    assert.equal(await page.evaluate(() => new Set(window.bookingTest.availabilityDates).size), await page.locator('[data-day]').count());
   } finally { await context.close(); }
 });
