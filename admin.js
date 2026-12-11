@@ -277,7 +277,7 @@ async function refreshCatalog(current) {
   const catalog = await loadCatalogFromFirestore({ strict: true });
   if (!current()) return;
   const plans = catalog.plans || [];
-  const services = catalog.services || [];
+  const services = (catalog.services || []).map((service) => window.CastellariData.serviceForSite(service) || service);
 
   const plansRoot = $("#admin-plans-list");
   plansRoot.innerHTML = plans.length
@@ -355,7 +355,10 @@ async function refreshCatalog(current) {
       const duration = durationInput.valueAsNumber;
       const feedback = card.querySelector(".auth-feedback");
       await runAction([btn, priceInput, durationInput], feedback,
-        () => saveCatalogItem("services", id, { price, duration }),
+        () => saveCatalogItem("services", id, {
+          price, duration,
+          ...(window.CastellariData.PROMOTIONAL_COMBOS.includes(id) ? { promoPriceReviewed: true } : {}),
+        }),
         () => {
           const service = services.find((item) => item.id === id);
           card.querySelector("[data-service-summary]").textContent = `${service?.category || "Serviço"} · ${duration} min`;
@@ -446,7 +449,7 @@ async function startAdmin() {
       getAllPlanRequests, getAllPromotions, loadCatalogFromFirestore, logout,
       onAuthChange, saveCatalogItem, savePromotion, saveShopSettings,
       seedCatalogFromLocal, updateAppointmentStatus, updatePlanRequestStatus,
-    } = await import("./castellari-firebase.js?v=10"));
+    } = await import("./castellari-firebase.js?v=11"));
   } catch (_) {
     clearTimeout(timeout);
     title.textContent = "Painel temporariamente indisponível";

@@ -3238,6 +3238,20 @@ img[data-portrait].is-loaded { visibility: visible; }
 #booking-reset { min-height: 44px; padding-inline: .4rem; border: 0; background: none; cursor: pointer; }
 #booking-reset:disabled { opacity: .58; cursor: default; }
 .mobile-contact-link { display: none; }
+.whatsapp-shortcut-compact { display: none; }
+.promotional-combos-grid .service-number { display: none; }
+.promotional-combos-grid .service-badge { margin-inline-start: 0; }
+.home-experience ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-experience li { padding-block: .65rem; border-top: 1px solid var(--line); }
+.home-experience a { color: var(--green); }
+.contact-service-card .service-bottom { flex-wrap: wrap; }
 .choice-button[data-time]:disabled { opacity: 1; color: var(--muted); text-decoration: none; }
 .choice-button[data-time] small { display: block; font-size: .7rem; line-height: 1.2; }
 
@@ -3250,9 +3264,16 @@ img[data-portrait].is-loaded { visibility: visible; }
   .brand-symbol { display: block; }
   .header-actions .button[data-nav="booking"] { min-height: 44px; padding-inline: 8px; font-size: .7rem; white-space: nowrap; }
   .header-actions .button[data-nav="booking"] span { display: none; }
-  .whatsapp-shortcut { display: none; }
+  .whatsapp-shortcut {
+    position: static;
+    min-width: 44px;
+    padding-inline: 0;
+    border-radius: 4px;
+    font-size: .75rem;
+  }
+  .whatsapp-shortcut-name { display: none; }
+  .whatsapp-shortcut-compact { display: inline; }
   .mobile-panel .mobile-contact-link { display: flex; min-height: 44px; align-items: center; }
-  body[data-page="booking"]:has(#booking-workflow:not([hidden])) .header-actions .button[data-nav="booking"] { display: none; }
   body[data-page="booking"] .booking-layout { grid-template-columns: minmax(0, 1fr); }
   body[data-page="booking"][data-current-booking-step] .booking-sticky-bar:not([hidden]) {
     position: fixed;
@@ -3269,7 +3290,7 @@ img[data-portrait].is-loaded { visibility: visible; }
 }
 
 @media (max-width: 520px) {
-  :is(.home-services-grid, .home-team-grid, .home-club-grid, #services-grid, #plans-grid, #team-grid, .booking-service-list) {
+  :is(.home-services-grid, .home-team-grid, .home-club-grid, #services-grid, #plans-grid, #team-grid, .booking-service-list, .promotional-combos-grid, #contact-services-grid, .home-experience ul) {
     grid-template-columns: minmax(0, 1fr) !important;
   }
   .home-location-actions > .button { width: 100%; }
@@ -3288,19 +3309,20 @@ img[data-portrait].is-loaded { visibility: visible; }
   :is(.home-team-grid, #team-grid) .team-card h3 { grid-area: 1 / 2; align-self: end; margin: 0; }
   :is(.home-team-grid, #team-grid) .team-card p { grid-area: 2 / 2; align-self: start; }
   :is(.home-team-grid, #team-grid) .team-card .text-link { grid-column: 2; display: flex; min-height: 44px; }
-  body[data-page="booking"] :is(.booking-quick-choices, #booking-barbers-grid) {
+  body[data-page="booking"] #booking-barbers-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
+  body[data-page="booking"] .booking-quick-choices { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   body[data-page="booking"] .booking-quick-choice {
-    grid-template-columns: 18px minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    align-items: start;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    grid-template-rows: auto;
+    align-items: center;
     gap: 3px 7px;
-    min-height: 74px;
+    min-height: 48px;
     padding: 8px;
   }
-  body[data-page="booking"] .booking-quick-price { grid-area: 2 / 2; }
+  body[data-page="booking"] .booking-quick-price { grid-area: 1 / 3; }
   body[data-page="booking"] #booking-barbers-grid .barber-choice-card { min-height: 68px; min-width: 0; padding: 7px; gap: 6px; }
   body[data-page="booking"] #booking-barbers-grid .barber-card-avatar-wrap { width: 30px; height: 30px; }
   body[data-page="booking"] #booking-barbers-grid .barber-card-badge { display: none; }

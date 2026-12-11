@@ -130,7 +130,7 @@ async function startAccount() {
   }, 9000);
 
   try {
-    const api = await import("./castellari-firebase.js?v=10");
+    const api = await import("./castellari-firebase.js?v=11");
     initAccount(api, () => {
       clearTimeout(startupTimer);
       startup.hidden = true;

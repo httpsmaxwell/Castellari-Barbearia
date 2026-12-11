@@ -1,13 +1,17 @@
 (function () {
   const data = window.CastellariData || {};
-  let SERVICES = data.SERVICES || [];
+  const visibleServices = (services) => services.filter((service) => service.active !== false).map(data.serviceForSite).filter(Boolean);
+  let SERVICES = visibleServices(data.SERVICES || []);
   let PLANS = data.PLANS || [];
   let BARBERS = data.BARBERS || [];
-  let CATEGORIES = [...new Set(SERVICES.map((service) => service.category))];
+  function serviceCategories() {
+    return [...new Set([...SERVICES, ...data.CONTACT_SERVICES].map((service) => service.category))];
+  }
+  let CATEGORIES = serviceCategories();
   let SHOP_SETTINGS = { openingTime: "09:00", closingTime: "20:00", openDays: [1, 2, 3, 4, 5, 6], slotIntervalMinutes: 60 };
   const BOOKING_STORAGE_KEY = "castellari-booking";
   const THEME_STORAGE_KEY = "castellari-theme-preference";
-  const WHATSAPP_URL = data.SHOP_INFO?.whatsappUrl || "https://wa.me/559285803578";
+  const WHATSAPP_URL = data.SHOP_INFO?.whatsappUrl || "https://wa.me/5592985803578";
 
   let currentUser = null;
   let currentProfile = null;
@@ -159,6 +163,21 @@
     );
   }
 
+  function renderPromotionalCombos() {
+    const grid = $("#promotional-combos-grid");
+    if (!grid) return;
+    const combos = data.PROMOTIONAL_COMBOS.map((id) => SERVICES.find((service) => service.id === id)).filter(Boolean);
+    grid.innerHTML = combos.map(serviceCard).join("");
+    grid.closest("section").hidden = combos.length === 0;
+  }
+
+  function contactServiceCard(service) {
+    const href = whatsappLink("Olá! Gostaria de saber mais sobre " + service.name + " na Barbearia Castellari.");
+    return '<article class="service-card contact-service-card"><h3>' + escapeHTML(service.name) + '</h3><p>' + escapeHTML(service.desc) +
+      '</p><div class="service-bottom">' + (service.label ? '<strong>' + escapeHTML(service.label) + '</strong>' : '') +
+      '<a class="button button-outline" href="' + escapeHTML(href) + '" target="_blank" rel="noopener">Chamar no WhatsApp</a></div></article>';
+  }
+
   function renderCatalog() {
     const grid = $("#services-grid");
     const categories = $("#category-list");
@@ -169,19 +188,22 @@
     let active = CATEGORIES[0] || "";
     const draw = () => {
       const query = normalize(search ? search.value.trim() : "");
-      const results = SERVICES.filter((service) => {
+      const matches = (service) => {
         const matchesCategory = query ? true : (!active || service.category === active);
         const matchesQuery = !query || normalize(service.name + " " + service.desc + " " + service.category).includes(query);
         return matchesCategory && matchesQuery;
-      });
+      };
+      const results = SERVICES.filter(matches);
+      const contacts = data.CONTACT_SERVICES.filter(matches);
 
-      grid.innerHTML = results.length
-        ? results.map((service, index) => serviceCard(service, index)).join("")
+      grid.innerHTML = results.length || contacts.length
+        ? results.map(serviceCard).concat(contacts.map(contactServiceCard)).join("")
         : '<p class="empty-state">Nenhum serviço encontrado. Tente outro termo ou categoria.</p>';
 
       if (count) {
-        const suffix = results.length === 1 ? " serviço" : " serviços";
-        count.textContent = query ? results.length + suffix + " no catálogo" : results.length + suffix;
+        const total = results.length + contacts.length;
+        const suffix = total === 1 ? " serviço" : " serviços";
+        count.textContent = query ? total + suffix + " no catálogo" : total + suffix;
       }
     };
 
@@ -200,7 +222,7 @@
       });
     });
 
-    if (search) search.addEventListener("input", draw);
+    if (search) search.oninput = draw;
     draw();
     grid.setAttribute("aria-busy", "false");
   }
@@ -221,10 +243,11 @@
     link.target = "_blank";
     link.rel = "noopener";
     link.setAttribute("aria-label", "Chamar a Barbearia Castellari no WhatsApp");
-    link.textContent = "WhatsApp";
+    link.innerHTML = '<span class="whatsapp-shortcut-name">WhatsApp</span><span class="whatsapp-shortcut-compact" aria-hidden="true">WA</span>';
     actions.append(link);
     const menuLink = link.cloneNode(true);
     menuLink.className = "mobile-contact-link";
+    menuLink.textContent = "WhatsApp";
     $(".mobile-panel")?.append(menuLink);
   }
 
@@ -264,6 +287,20 @@
         }).join("")
       : '<p class="empty-state">Nenhum plano disponível.</p>';
     grid.setAttribute("aria-busy", "false");
+  }
+
+  function renderOptionalOffers() {
+    const elements = {
+      clubFrom85: "Clube a partir de R$ 85 por mês.",
+      club200Members: "Mais de 200 assinantes no Clube.",
+    };
+    Object.entries(elements).forEach(([key, message]) => {
+      const node = document.querySelector('[data-offer="' + key + '"]');
+      if (node && data.OPTIONAL_OFFERS[key]) {
+        node.textContent = message;
+        node.hidden = false;
+      }
+    });
   }
 
   function portrait(person, imageClass, initialsClass) {
@@ -352,6 +389,7 @@
       const month = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(date).replace(".", "");
       days.push({
         iso: localISO(date),
+        weekday: date.getDay(),
         label: weekday.charAt(0).toUpperCase() + weekday.slice(1) + ", " + date.getDate() + " " + month,
         full: new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(date),
       });
@@ -364,12 +402,12 @@
     return match ? Number(match[1]) * 60 + Number(match[2]) : fallback;
   }
 
-  function timeSlotsForDuration(duration = 0) {
+  function timeSlotsForDuration(duration = 0, weekday) {
     const interval = [15, 30, 60].includes(Number(SHOP_SETTINGS.slotIntervalMinutes))
       ? Number(SHOP_SETTINGS.slotIntervalMinutes)
       : 60;
     const opening = clockMinutes(SHOP_SETTINGS.openingTime, 540);
-    const closing = clockMinutes(SHOP_SETTINGS.closingTime, 1200);
+    const closing = clockMinutes(data.bookingClosingTime(weekday, SHOP_SETTINGS.closingTime), 1200);
     const reservedDuration = Math.max(interval, Math.ceil(duration / interval) * interval);
     const result = [];
     for (let minute = opening; minute + reservedDuration <= closing; minute += interval) {
@@ -1021,7 +1059,7 @@
 
     function renderTimeButtons() {
       const duration = chosenServices().reduce((sum, service) => sum + Number(service.duration || 0), 0);
-      const times = timeSlotsForDuration(duration);
+      const times = timeSlotsForDuration(duration, selectedDay?.weekday);
       if (selectedTime && !times.includes(selectedTime)) selectedTime = null;
       if (!fb()) {
         timeRoot.innerHTML = '<p class="empty-state">A agenda está temporariamente indisponível. Atualize a página ou fale com a barbearia.</p>';
@@ -1082,15 +1120,10 @@
       renderTimeButtons();
       try {
         const duration = chosenServices().reduce((sum, service) => sum + Number(service.duration || 0), 0);
-        const times = timeSlotsForDuration(duration);
-        const slots = timeSlotsForDuration();
-        if (!times.length && !selectedDay) {
-          availabilityPending = false;
-          availabilityReady = true;
-          renderTimeButtons();
-          return;
-        }
         for (const day of candidates) {
+          const times = timeSlotsForDuration(duration, day.weekday);
+          if (!times.length && !selectedDay) continue;
+          const slots = timeSlotsForDuration(0, day.weekday);
           const result = await api.getBookedTimesForDay(day.iso, barberIds, slots);
           if (requestId !== availabilityRequest) return;
           if (!selectedDay && !times.some((time) => !isTimeUnavailable(time, duration, result, barberIds))) continue;
@@ -1188,7 +1221,7 @@
       }
 
       const continueBtn = $("#booking-continue");
-      const reviewLabel = submittingBooking ? "Confirmando…" : contactIsConfirmed() ? "Confirmar agendamento" : currentUser ? "Revisar meus dados" : "Entrar para continuar";
+      const reviewLabel = submittingBooking ? "Confirmando…" : "Confirmar agendamento";
       const mobileTotal = $("#booking-mobile-total");
       mobileTotal.hidden = currentStep === 4 || !services.length;
       mobileTotal.textContent = mobileTotal.hidden ? "" : duration + " min · " + money(total);
@@ -1208,7 +1241,7 @@
       $("#recap-client-phone").textContent = $("#client-phone").value;
       $("#booking-review-hint").textContent = contactIsConfirmed()
         ? "Tudo certo? Confirme abaixo para registrar seu agendamento."
-        : "Confira os detalhes. Se precisar entrar na sua conta ou completar seus dados, você volta a este resumo antes de confirmar.";
+        : "Entre ou confira seus dados para continuar. Você volta a este resumo antes de registrar o agendamento.";
 
       if (duplicationAlert) {
         const hasDuplicateCut = services.some(isComboWithCut) && services.some(isStandaloneCut);
@@ -1584,6 +1617,9 @@
 
   function renderAllViews() {
     renderHomeServices();
+    renderPromotionalCombos();
+    const contactGrid = $("#contact-services-grid");
+    if (contactGrid) contactGrid.innerHTML = data.CONTACT_SERVICES.map(contactServiceCard).join("");
     renderHomePlans();
     renderCatalog();
     renderPlans();
@@ -1641,19 +1677,15 @@
       document.querySelectorAll("[data-shop-unit]").forEach((node) => {
         node.textContent = remote.settings.unit || node.textContent;
       });
-      document.querySelectorAll("[data-shop-days]").forEach((node) => {
-        node.textContent = remote.settings.days || node.textContent;
-      });
-      document.querySelectorAll("[data-shop-hours]").forEach((node) => {
-        node.textContent = remote.settings.hours || node.textContent;
-      });
       window.dispatchEvent(new CustomEvent("castellari:schedule-updated"));
     }
     const remoteVersion = remote.settings && remote.settings.catalogVersion ? Number(remote.settings.catalogVersion) : 1;
     const localVersion = Number(data.CATALOG_VERSION || 1);
     if (remote.services && remoteVersion >= localVersion) {
-      SERVICES = remote.services.filter((service) => service.active !== false);
-      CATEGORIES = [...new Set(SERVICES.map((service) => service.category))];
+      const missingCombos = data.SERVICES.filter((service) => data.PROMOTIONAL_COMBOS.includes(service.id) &&
+        !remote.services.some((remoteService) => remoteService.id === service.id));
+      SERVICES = visibleServices([...remote.services, ...missingCombos]);
+      CATEGORIES = serviceCategories();
       updated = true;
     }
     if (remote.plans && remoteVersion >= localVersion) {
@@ -1677,6 +1709,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     initTheme();
+    renderOptionalOffers();
     initContactShortcut();
     initNavigation();
     renderAllViews();

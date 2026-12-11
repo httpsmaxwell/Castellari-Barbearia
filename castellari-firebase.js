@@ -240,16 +240,11 @@ export async function createBooking({
   const serviceSnapshots = await Promise.all(serviceIds.map((id) => getDoc(doc(db, "services", id))));
   const localServices = window.CastellariData?.SERVICES || [];
   const services = serviceSnapshots.map((snap, index) => {
-    if (snap.exists()) {
-      const service = snap.data();
-      if (service.active === false) throw new Error("Um dos serviços não está mais disponível.");
-      return service;
-    }
-
-    // The site can use its bundled catalog until the Firestore catalog is imported.
-    const fallback = localServices.find((service) => service.id === serviceIds[index]);
-    if (!fallback) throw new Error("Um dos serviços não está mais disponível.");
-    return fallback;
+    const id = serviceIds[index];
+    const raw = snap.exists() ? { ...snap.data(), id } : localServices.find((service) => service.id === id);
+    const service = raw && window.CastellariData.serviceForSite(raw);
+    if (!service || service.active === false) throw new Error("Um dos serviços não está mais disponível.");
+    return service;
   });
   const totalPrice = services.reduce((sum, service) => sum + Number(service.price), 0);
   const totalDuration = services.reduce((sum, service) => sum + Number(service.duration), 0);
@@ -264,11 +259,12 @@ export async function createBooking({
   const start = startHour * 60 + startMinute;
   const end = start + Math.ceil(totalDuration / interval) * interval;
   const [openHour, openMinute] = String(settings.openingTime || "09:00").split(":").map(Number);
-  const [closeHour, closeMinute] = String(settings.closingTime || "20:00").split(":").map(Number);
+  const bookingDate = new Date(`${dateIso}T12:00:00.000Z`);
+  const closingTime = window.CastellariData.bookingClosingTime(bookingDate.getUTCDay(), settings.closingTime);
+  const [closeHour, closeMinute] = closingTime.split(":").map(Number);
   const opening = openHour * 60 + openMinute;
   const closing = closeHour * 60 + closeMinute;
   const openDays = Array.isArray(settings.openDays) ? settings.openDays : [1, 2, 3, 4, 5, 6];
-  const bookingDate = new Date(`${dateIso}T12:00:00.000Z`);
   const todayParts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Manaus",
     year: "numeric",

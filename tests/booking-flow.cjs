@@ -44,7 +44,7 @@ const firebaseFixture = `
       if (fixture.failProfile) throw new Error('Profile unavailable');
       return { name: 'Cliente Teste', phone: '' };
     },
-    loadCatalogFromFirestore: async () => ({}),
+    loadCatalogFromFirestore: async () => fixture.catalog || {},
     getBookedTimesForDay: async (date, ids, times) => {
       (fixture.availabilityDates ||= []).push(date);
       if (fixture.failAvailability) throw new Error('Consulta indisponível.');
@@ -88,6 +88,7 @@ async function openBooking(options = {}) {
     return route.continue();
   });
   const page = await context.newPage();
+  if (options.fixedDate) await page.clock.setFixedTime(new Date(options.fixedDate));
   const errors = [];
   page.on('pageerror', err => errors.push(err.message));
   await page.goto(origin + '/agendar.html');
@@ -108,7 +109,7 @@ test('mobile: summary, email login, contact, explicit confirmation and duplicate
   try {
     const recap = await page.locator('.booking-recap-box').innerText();
     assert.equal(await page.locator('#client-name').isVisible(), false);
-    assert.equal(await next.innerText(), 'Entrar para continuar');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
     assert.equal(await next.evaluate(el => getComputedStyle(el.parentElement).position), 'fixed');
     await next.click();
     await page.getByRole('dialog').waitFor({ state: 'visible' });
@@ -172,7 +173,7 @@ test('desktop: signed-in user skips login, edits contact, and session loss requi
     await page.getByRole('button', { name: 'Revisar agendamento' }).click();
     assert.equal(await page.locator('#recap-client-name').innerText(), 'Nome revisado');
     await page.evaluate(() => window.bookingTest.signOut());
-    assert.equal(await next.innerText(), 'Entrar para continuar');
+    assert.equal(await next.innerText(), 'Confirmar agendamento');
     await next.click();
     assert.equal(await page.locator('#booking-login-panel').isVisible(), true);
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
@@ -400,7 +401,14 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     assert.deepEqual(await page.locator('#home-services-grid h3').allTextContents(), ['Corte', 'Barba', 'Barboterapia', 'Corte Infantil']);
     assert.equal(await page.locator('#home-services-grid a').first().getAttribute('href'), 'agendar.html?service=corte-tradicional');
     assert.ok(await page.locator('#home-team-grid a[href^="agendar.html?barber="]').count());
-    assert.equal(await page.locator('.home-faq details').count(), 5);
+    assert.equal(await page.locator('.home-faq details').count(), 6);
+    const combos = page.locator('#promotional-combos-grid .service-card');
+    assert.deepEqual(await combos.locator('h3').allTextContents(), ['Rápido e Eficiente', 'Visual Completo', 'Pele em Dia', 'Essencial', 'Cuidado Total', 'Premium', 'Experiência Completa']);
+    assert.deepEqual(await combos.locator('.service-badge').allTextContents(), Array(7).fill('Valor promocional'));
+    assert.match(await combos.last().innerText(), /R\$\s*250,00/);
+    assert.equal(await combos.first().getAttribute('href'), 'agendar.html?service=combo-7-rapido-eficiente');
+    assert.equal(await page.locator('[data-offer=clubFrom85]').isVisible(), false);
+    assert.match(await page.locator('.home-location .shop-hours').innerText(), /Domingo, 9h às 13h/);
     assert.deepEqual(await page.locator('.home-club-card h3').allTextContents(), ['ESSENCIAL - Corte', 'ESSENCIAL - Corte + Barba']);
     assert.equal(await page.locator('.home-club-plan-label').count(), 2);
     assert.equal(await page.locator('.home-club-benefit').first().isVisible(), false);
@@ -419,7 +427,7 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     await page.locator('.plan-card h3').nth(5).waitFor();
     assert.equal(await page.locator('.plan-card h3').count(), 6);
     const contact = new URL(await page.locator('.plan-contact-actions .button').first().getAttribute('href'));
-    assert.equal(contact.origin + contact.pathname, 'https://wa.me/559285803578');
+    assert.equal(contact.origin + contact.pathname, 'https://wa.me/5592985803578');
     const firstPlan = await page.locator('.plan-card h3').first().innerText();
     assert.equal(contact.searchParams.get('text'), `Olá! Tenho interesse no plano ${firstPlan}. Pode me passar mais informações?`);
     await page.goto(origin + '/index.html');
@@ -480,12 +488,13 @@ test('compact layouts: shared contact, sticky header and no horizontal overflow 
               overflow: Math.max(document.documentElement.scrollWidth, main.scrollWidth) > innerWidth,
               header: Math.round(header.top),
               bookingVisible: booking.top >= 0 && booking.right <= innerWidth && booking.height >= 44,
-              contactOverContent: contact.height > 0,
+              contactInHeader: contact.top >= header.top && contact.bottom <= header.bottom && contact.right <= innerWidth && contact.width >= 44,
+              contactOverlap: contact.left < menu.right && menu.left < contact.right,
               menuVisible: menu.top >= 0 && menu.right <= innerWidth && menu.height >= 44,
               brandOverlap: logo.right > (booking.width ? booking.left : document.querySelector('[data-theme-toggle]').getBoundingClientRect().left),
             };
           });
-          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: route !== 'agendar', contactOverContent: false, menuVisible: true, brandOverlap: false }, `${route} ${width}px ${theme}`);
+          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: true, contactInHeader: true, contactOverlap: false, menuVisible: true, brandOverlap: false }, `${route} ${width}px ${theme}`);
           await page.locator('[data-menu-toggle]').click();
           assert.equal(await page.locator('.mobile-contact-link').isVisible(), true);
           await page.locator('[data-menu-toggle]').click();
@@ -519,6 +528,36 @@ test('availability distinguishes a failed lookup from a fully booked schedule', 
     await page.getByText('Nenhum horário livre nas datas exibidas.').waitFor();
     assert.equal(await page.locator('[data-day][aria-pressed="true"]').count(), 0);
     assert.equal(await page.evaluate(() => new Set(window.bookingTest.availabilityDates).size), await page.locator('[data-day]').count());
+  } finally { await context.close(); }
+});
+
+test('Saturday and Sunday respect the updated closing hours when enabled in the agenda', async () => {
+  const settings = { openDays: [0, 1, 2, 3, 4, 5, 6], openingTime: '09:00', closingTime: '20:00' };
+  const { context, page } = await openBooking({ fixedDate: '2026-12-11T14:00:00Z', catalog: { settings }, stopAtTimes: true });
+  try {
+    await page.locator('[data-time]:enabled').first().waitFor();
+    assert.equal(await page.locator('[data-day="2026-12-12"]').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.locator('[data-time]').last().getAttribute('data-time'), '18:00');
+    await page.locator('[data-day="2026-12-13"]').click();
+    await page.locator('[data-time]:enabled').first().waitFor();
+    assert.equal(await page.locator('[data-time]').last().getAttribute('data-time'), '12:00');
+  } finally { await context.close(); }
+});
+
+test('catalog keeps the unconfirmed offer hidden and separates services that require WhatsApp', async () => {
+  const { context, page } = await openAdmin(true);
+  try {
+    await page.goto(origin + '/servicos.html');
+    await page.locator('#contact-services-grid .contact-service-card').first().waitFor();
+    const consultation = page.locator('#contact-services-grid');
+    assert.match(await consultation.innerText(), /Micropigmentação.*[\s\S]*Valor sob avaliação/);
+    assert.match(await consultation.locator('a').first().getAttribute('href'), /^https:\/\/wa\.me\/5592985803578\?/);
+    assert.doesNotMatch(await consultation.innerText(), /R\$/);
+    await page.locator('#service-search').fill('Clientes Novos');
+    await page.getByText('Nenhum serviço encontrado. Tente outro termo ou categoria.').waitFor();
+    await page.goto(origin + '/agendar.html?service=corte-novo');
+    assert.equal(await page.locator('[data-booking-step="1"]').isVisible(), true);
+    assert.equal(await page.locator('#booking-reset').isVisible(), false);
   } finally { await context.close(); }
 });
 

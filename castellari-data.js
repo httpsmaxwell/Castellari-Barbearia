@@ -1,4 +1,14 @@
 const CATALOG_VERSION = 5;
+const OPTIONAL_OFFERS = Object.freeze({ firstCut: false, clubFrom85: false, club200Members: false });
+const PROMOTIONAL_COMBOS = [
+  'combo-7-rapido-eficiente', 'combo-6-visual-completo', 'combo-5-pele-em-dia',
+  'combo-4-essencial', 'combo-3-cuidado-total', 'combo-2-premium', 'combo-1-experiencia-completa',
+];
+const BARBOTHERAPY_DESCRIPTION = 'Alinhamento da barba, esfoliação facial, lavagem com shampoo, aplicação de balm e óleo, toalha quente, massagem facial relaxante e escova para alinhar os fios.';
+const CONTACT_SERVICES = [
+  { name: 'Micropigmentação / preenchimento de barba', category: 'Barba & Terapias', desc: 'Preenche falhas e define o contorno, com efeito natural. O resultado é imediato e pode durar até 12 meses.', label: 'Valor sob avaliação' },
+  { name: 'Dia do Noivo', category: 'Serviços Especiais', desc: 'Atendimento para o noivo e os padrinhos.' },
+];
 
 const SERVICES = [
   // Cabelo
@@ -26,7 +36,7 @@ const SERVICES = [
 
   // Barba
   { id: 'barba-tradicional', category: 'Barba & Terapias', name: 'Barba', price: 50, clubPrice: 45, duration: 35, includesCut: false, featured: true, desc: 'Modelagem, toalha morna e finalização com balm hidratante.' },
-  { id: 'barboterapia', category: 'Barba & Terapias', name: 'Barboterapia', price: 80, clubPrice: 72, duration: 45, includesCut: false, featured: true, badge: 'Destaque', desc: 'Ritual clássico com toalha quente, ozonioterapia, massagem e navalha.' },
+  { id: 'barboterapia', category: 'Barba & Terapias', name: 'Barboterapia', price: 80, clubPrice: 72, duration: 45, includesCut: false, featured: true, badge: 'Destaque', desc: BARBOTHERAPY_DESCRIPTION },
   { id: 'pigmentacao-barba', category: 'Barba & Terapias', name: 'Pigmentação de Barba', price: 50, clubPrice: 45, duration: 30, includesCut: false, desc: 'Preenchimento e definição harmônica dos contornos da barba.' },
 
   // Pele & Estética
@@ -161,9 +171,9 @@ const BARBERS = [
 const SHOP_INFO = {
   name: 'Barbearia Castellari',
   tagline: 'Classic Italian',
-  phone: '+55 92 8580-3578',
-  phoneRaw: '559285803578',
-  phoneDisplay: '(92) 8580-3578',
+  phone: '+55 92 98580-3578',
+  phoneRaw: '5592985803578',
+  phoneDisplay: '(92) 98580-3578',
   email: 'barbeariacastellari@gmail.com',
   address: 'Avenida Desembargador João Machado, 15B',
   neighborhood: 'Planalto',
@@ -171,12 +181,37 @@ const SHOP_INFO = {
   state: 'AM',
   zip: '69044-000',
   fullAddress: 'Avenida Desembargador João Machado, 15B - Planalto, Manaus - AM, 69044-000',
-  hours: 'Segunda a Sábado, das 09:00 às 20:00',
-  hoursShort: 'Seg. a sáb. · 09h às 20h',
+  hours: 'Segunda a sexta, 9h às 20h. Sábado, 9h às 19h. Domingo, 9h às 13h.',
+  landmark: 'Próximo da Pizzaria Loucos por Pizza',
   instagram: 'castellaribarbearia',
   instagramUrl: 'https://instagram.com/castellaribarbearia',
   facebook: 'castellaribarbearia',
-  whatsappUrl: 'https://wa.me/559285803578',
+  whatsappUrl: 'https://wa.me/5592985803578',
 };
 
-window.CastellariData = { SERVICES, PLANS, BARBERS, SHOP_INFO, CATALOG_VERSION };
+function bookingClosingTime(weekday, configured = '20:00') {
+  const limit = weekday === 0 ? '13:00' : weekday === 6 ? '19:00' : '20:00';
+  return configured < limit ? configured : limit;
+}
+
+function serviceForSite(service) {
+  if ((service.id === 'corte-novo' && !OPTIONAL_OFFERS.firstCut) ||
+      ['dia-noivo-vip', 'padrinho-vip', 'nanopigmentacao-barba'].includes(service.id)) return null;
+  if (service.id === 'barboterapia') return { ...service, desc: BARBOTHERAPY_DESCRIPTION };
+  if (!PROMOTIONAL_COMBOS.includes(service.id)) return service;
+
+  const official = SERVICES.find((item) => item.id === service.id);
+  return {
+    ...service,
+    name: official.name.replace(/^Combo /, ''),
+    desc: official.desc,
+    price: service.promoPriceReviewed === true ? service.price : official.price,
+    originalPrice: null,
+    badge: 'Valor promocional',
+  };
+}
+
+window.CastellariData = {
+  SERVICES, PLANS, BARBERS, SHOP_INFO, CATALOG_VERSION, OPTIONAL_OFFERS,
+  PROMOTIONAL_COMBOS, CONTACT_SERVICES, bookingClosingTime, serviceForSite,
+};
