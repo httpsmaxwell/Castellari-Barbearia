@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" role="img" aria-labelledby="titulo">
+  <title id="titulo">Símbolo da Barbearia Castellari</title>
+  <g id="arte">
+    <path fill="var(--brand-ivory, #f4f0e7)" d="M18 4h6v5h5V4h6v5h5V4h6v10H18zM20 21h24l9 9v10H40v-7H24v31h16v-7h13v10l-9 9H20l-9-9V30z"/>
+    <path fill="#568165" d="M18 17h9v2h-9z"/>
+    <path fill="#f4f0e7" d="M27 17h10v2H27z"/>
+    <path fill="#a34b48" d="M37 17h9v2h-9z"/>
+  </g>
+</svg>

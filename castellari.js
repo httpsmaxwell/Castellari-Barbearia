@@ -1631,8 +1631,12 @@
         openDays: openDays.length ? openDays : SHOP_SETTINGS.openDays,
         slotIntervalMinutes: Number(remote.settings.slotIntervalMinutes || SHOP_SETTINGS.slotIntervalMinutes),
       };
+      const shopName = String(remote.settings.name || "").trim() || "Barbearia Castellari";
+      const usesCastellariLogo = ["barbearia castellari", "castellari barbearia"].includes(normalize(shopName).replace(/\s+/g, " "));
       document.querySelectorAll("[data-shop-name]").forEach((node) => {
-        node.textContent = String(remote.settings.name || "Barbearia Castellari").toLocaleUpperCase("pt-BR");
+        node.textContent = shopName;
+        node.hidden = usesCastellariLogo;
+        node.closest(".brand")?.setAttribute("aria-label", shopName + " · início");
       });
       document.querySelectorAll("[data-shop-unit]").forEach((node) => {
         node.textContent = remote.settings.unit || node.textContent;

@@ -10,11 +10,11 @@ const os = require('node:os');
 
 let browser, server, origin;
 before(async () => {
-  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'equipe.html', 'servicos.html', 'conta.html', 'admin.html', 'admin.js', 'admin.css', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
+  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'equipe.html', 'servicos.html', 'conta.html', 'admin.html', 'admin.js', 'admin.css', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js', 'favicon.svg', 'img/marca/castellari-horizontal.svg', 'img/marca/castellari-simbolo.svg']);
   server = createServer(async (req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1);
     if (!allowed.has(file) && !/^img\/equipe\/[a-z0-9-]+\.jpg$/.test(file)) { res.writeHead(404).end(); return; }
-    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.jpg') ? 'image/jpeg' : 'text/html';
+    const type = file.endsWith('.js') ? 'text/javascript' : file.endsWith('.css') ? 'text/css' : file.endsWith('.jpg') ? 'image/jpeg' : file.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
     try {
       res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' });
       res.end(await readFile(path.join(__dirname, '..', file)));
@@ -630,5 +630,39 @@ test('admin: an unauthorized account cannot load the agenda', async () => {
     await page.getByText('Acesso ao painel não liberado').waitFor();
     assert.equal(await page.locator('#admin-panel').isVisible(), false);
     assert.equal(await page.evaluate(() => window.adminFixture.appointmentReads), 0);
+  } finally { await context.close(); }
+});
+
+test('branding: SVG logo and favicon on the storefront and admin in both themes', async () => {
+  const { context, page } = await openAdmin(true);
+  try {
+    for (const route of ['admin', 'index']) {
+      await page.goto(origin + '/' + route + '.html');
+      if (route === 'admin') await page.locator('#admin-panel').waitFor();
+      assert.match(await page.locator('link[rel=icon]').getAttribute('href'), /favicon\.svg\?v=2$/);
+      for (const [size, width] of [['desktop', 1366], ['mobile', 390]]) {
+        await page.setViewportSize({ width, height: size === 'desktop' ? 768 : 844 });
+        for (const theme of ['dark', 'light']) {
+          if (await page.locator('html').getAttribute('data-theme') !== theme) {
+            await page.locator('[data-theme-toggle]').click();
+          }
+          const mark = '.header-row .brand-' + (size === 'desktop' ? 'lockup' : 'symbol');
+          await page.waitForFunction(selector => document.querySelector(selector + ' use').getBBox().width > 0, mark);
+          assert.equal(await page.locator(mark).isVisible(), true);
+          const hiddenMark = '.header-row .brand-' + (size === 'desktop' ? 'symbol' : 'lockup');
+          assert.equal(await page.locator(hiddenMark).isVisible(), false);
+          const ink = await page.locator(mark).evaluate(el => getComputedStyle(el).getPropertyValue('--brand-ivory').trim());
+          assert.equal(ink, theme === 'dark' ? '#f4f0e7' : '#173a2d');
+          if (route === 'index') {
+            const footerInk = await page.locator('.site-footer .brand').evaluate(el => getComputedStyle(el).getPropertyValue('--brand-ivory').trim());
+            assert.equal(footerInk, '#f4f0e7');
+          }
+          await page.screenshot({ path: path.join(os.tmpdir(), `castellari-marca-${route}-${size}-${theme}.png`) });
+        }
+      }
+    }
+    const favicon = await context.request.get(origin + '/favicon.svg?v=2');
+    assert.equal(favicon.status(), 200);
+    assert.match(await favicon.text(), /viewBox="0 0 32 32"/);
   } finally { await context.close(); }
 });

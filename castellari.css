@@ -286,48 +286,45 @@ svg {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   text-decoration: none;
   min-width: max-content;
+  min-height: 44px;
+  --brand-ivory: #f4f0e7;
+  --brand-gold: #d4b476;
 }
 
-.brand-mark {
-  position: relative;
-  width: 42px;
-  height: 42px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid var(--gold);
-  border-radius: 4px;
-  color: var(--gold);
-  background: var(--surface);
+:root[data-theme="light"] .brand {
+  --brand-ivory: #173a2d;
+  --brand-gold: #785b2b;
 }
 
-.brand-mark::before {
-  display: none !important;
+.brand-lockup {
+  display: block;
+  width: clamp(166px, 16vw, 216px);
+  height: auto;
 }
 
-.brand-mark span {
-  position: relative;
-  margin-left: 0;
-  font: 600 24px/1 var(--serif);
-  color: var(--gold);
+.brand-symbol {
+  display: none;
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+
+.brand:has(.brand-name:not([hidden])) .brand-lockup {
+  display: none;
+}
+
+.brand:has(.brand-name:not([hidden])) .brand-symbol {
+  display: block;
 }
 
 .brand-name {
-  display: block;
-  font: 700 13px/1.2 var(--sans);
-  letter-spacing: .12em;
-}
-
-.brand-tag {
-  display: block;
-  margin-top: 5px;
-  color: var(--muted);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .24em;
+  max-width: 12rem;
+  color: var(--brand-ivory);
+  font: 700 1rem/1.15 var(--serif);
+  overflow-wrap: anywhere;
   text-transform: uppercase;
 }
 
@@ -2255,12 +2252,9 @@ body.booking-dialog-open {
   padding-bottom: 48px;
 }
 
-.site-footer .brand-mark {
-  color: #173a2d;
-}
-
-.site-footer .brand-tag {
-  color: #d6ded7;
+:root .site-footer .brand {
+  --brand-ivory: #f4f0e7;
+  --brand-gold: #d4b476;
 }
 
 .footer-intro {
@@ -2726,23 +2720,6 @@ body.booking-dialog-open {
 @media (max-width: 480px) {
   .container {
     width: min(calc(100% - 28px), var(--content));
-  }
-
-  .brand-mark {
-    width: 36px;
-    height: 36px;
-  }
-
-  .brand-mark span {
-    font-size: 21px;
-  }
-
-  .brand-name {
-    font-size: 10px;
-  }
-
-  .brand-tag {
-    font-size: 8px;
   }
 
   .header-actions .button-small {
@@ -3268,10 +3245,9 @@ img[data-portrait].is-loaded { visibility: visible; }
   html { scroll-padding-top: 80px; }
   .header-row { gap: 6px; }
   .header-actions { gap: 6px; }
-  .header-row .brand { flex-shrink: 0; gap: 6px; }
-  .header-row .brand-mark { flex: none; }
-  .header-row .brand-name { max-width: 78px; font-size: .625rem; letter-spacing: .04em; }
-  .header-row .brand-tag { display: none; }
+  .brand { flex-shrink: 0; }
+  .brand-lockup, .header-row .brand-name { display: none; }
+  .brand-symbol { display: block; }
   .header-actions .button[data-nav="booking"] { min-height: 44px; padding-inline: 8px; font-size: .7rem; white-space: nowrap; }
   .header-actions .button[data-nav="booking"] span { display: none; }
   .whatsapp-shortcut { display: none; }
@@ -3329,10 +3305,6 @@ img[data-portrait].is-loaded { visibility: visible; }
   body[data-page="booking"] #booking-barbers-grid .barber-card-avatar-wrap { width: 30px; height: 30px; }
   body[data-page="booking"] #booking-barbers-grid .barber-card-badge { display: none; }
   body[data-page="booking"] #booking-barbers-grid [data-barber-choice="sem-preferencia"] { grid-column: 1 / -1; min-height: 54px; }
-}
-
-@media (max-width: 350px) {
-  .header-row .brand-name { display: none; }
 }
 
 @media (max-width: 760px) {
