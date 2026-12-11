@@ -37,6 +37,17 @@ const AUTH_ERROR_MESSAGES = {
   "auth/popup-blocked": "O navegador bloqueou a janela de login. Permita pop-ups e tente novamente.",
   "auth/unauthorized-domain": "Este domínio ainda não foi autorizado no Firebase Authentication.",
   "auth/too-many-requests": "Muitas tentativas seguidas. Aguarde alguns instantes.",
+  "auth/network-request-failed": "Não foi possível conectar. Confira sua internet e tente novamente.",
+  "auth/operation-not-allowed": "Esta forma de entrar não está disponível agora. Use outra opção.",
+  "auth/account-exists-with-different-credential": "Este e-mail já tem uma conta. Entre pelo método que você usou no cadastro.",
+  "auth/user-disabled": "Esta conta está desativada. Fale com a barbearia para receber ajuda.",
+  "firestore/unavailable": "O serviço não respondeu agora. Tente novamente em instantes.",
+  unavailable: "O serviço não respondeu agora. Tente novamente em instantes.",
+  "deadline-exceeded": "A conexão demorou para responder. Tente novamente.",
+  "failed-precondition": "O serviço ainda não conseguiu consultar estes dados. Tente novamente em instantes.",
+  unauthenticated: "Entre novamente na sua conta para continuar.",
+  "permission-denied": "Sua conta não tem acesso a esta operação.",
+  "firestore/permission-denied": "Sua conta não tem acesso a esta operação.",
 };
 
 export function formatFirebaseError(error) {
@@ -45,10 +56,10 @@ export function formatFirebaseError(error) {
   if (error && error.message && error.message.includes("SLOT_TAKEN")) {
     return "Este horário acabou de ser reservado por outro cliente. Escolha outro horário.";
   }
-  if (code === "permission-denied") {
-    return "Sem permissão para esta operação no Firestore.";
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return "Sem conexão. Reconecte-se para continuar.";
   }
-  return (error && error.message) || "Não foi possível concluir a operação agora.";
+  return (!code && error?.message) || "Não foi possível concluir a operação agora. Tente novamente.";
 }
 
 export async function ensureUserProfile(user, extra = {}) {
@@ -101,32 +112,33 @@ export async function updateOwnProfile(uid, { name, phone }) {
     phone: String(phone || "").trim(),
     updatedAt: serverTimestamp(),
   });
-  if (auth.currentUser && name) {
+  if (auth.currentUser?.uid === uid && name) {
     try {
       await updateProfile(auth.currentUser, { displayName: String(name).trim() });
     } catch (_) {}
   }
 }
 
-export async function checkIsAdmin(uid) {
+export async function checkIsAdmin(uid, { strict = false } = {}) {
   if (!uid) return null;
   try {
     const snap = await getDoc(doc(db, "admins", uid));
     return snap.exists() ? { id: snap.id, ...snap.data() } : null;
-  } catch (_) {
+  } catch (error) {
+    if (strict) throw error;
     return null;
   }
 }
 
-export async function signInWithGoogle() {
+export async function signInWithGoogle({ syncProfile = true } = {}) {
   const cred = await signInWithPopup(auth, googleProvider);
-  await ensureUserProfile(cred.user);
+  if (syncProfile) await ensureUserProfile(cred.user);
   return cred.user;
 }
 
-export async function signInWithEmail(email, password) {
+export async function signInWithEmail(email, password, { syncProfile = true } = {}) {
   const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-  await ensureUserProfile(cred.user);
+  if (syncProfile) await ensureUserProfile(cred.user);
   return cred.user;
 }
 
@@ -151,7 +163,7 @@ export function onAuthChange(callback) {
   return onAuthStateChanged(auth, callback);
 }
 
-export async function loadCatalogFromFirestore() {
+export async function loadCatalogFromFirestore({ strict = false } = {}) {
   try {
     const [servicesSnap, plansSnap, barbersSnap, settingsSnap] = await Promise.all([
       getDocs(collection(db, "services")),
@@ -172,7 +184,8 @@ export async function loadCatalogFromFirestore() {
       barbers: barbers.length ? barbers : null,
       settings,
     };
-  } catch (_) {
+  } catch (error) {
+    if (strict) throw error;
     return { services: null, plans: null, barbers: null, settings: null };
   }
 }

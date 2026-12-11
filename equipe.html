@@ -17,10 +17,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
-  <link rel="stylesheet" href="castellari.css?v=17">
+  <link rel="stylesheet" href="castellari.css?v=23">
+  <link rel="stylesheet" href="castellari-vitrine.css?v=1">
   <script src="castellari-data.js?v=7" defer></script>
-  <script type="module" src="castellari-firebase.js?v=9"></script>
-  <script src="castellari.js?v=18" defer></script>
+  <script type="module" src="castellari-firebase.js?v=10"></script>
+  <script src="castellari.js?v=22" defer></script>
 </head>
 <body data-page="team">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -54,8 +55,8 @@
 </header>
 <main id="main-content">
 <section class="page-hero"><div class="container"><span class="eyebrow">Equipe Castellari</span><h1 class="page-title">Nossa equipe</h1><p class="lead">Barbeiros e especialistas dedicados ao seu estilo na unidade Planalto.</p></div></section>
-<section class="section"><div class="container">
-  <p class="catalog-note">Escolha seu profissional preferido ou selecione "Sem preferência" para o primeiro horário disponível.</p>
+<section class="section catalog-section" aria-label="Profissionais disponíveis"><div class="container">
+  <div class="catalog-note catalog-note-action"><p>Escolha seu profissional ou consulte os horários sem preferência.</p><a class="button button-outline" href="agendar.html">Ver horários</a></div>
   <div class="team-grid" id="team-grid" aria-busy="true"><article class="team-card skeleton-card" aria-hidden="true"></article><article class="team-card skeleton-card" aria-hidden="true"></article><article class="team-card skeleton-card" aria-hidden="true"></article></div><noscript><style>.skeleton-card,.skeleton-line{display:none!important}</style><p class="catalog-note">Ative o JavaScript para ver a equipe.</p></noscript>
 </div></section>
 </main>

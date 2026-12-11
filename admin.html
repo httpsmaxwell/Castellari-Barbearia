@@ -11,11 +11,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
-  <link rel="stylesheet" href="castellari.css?v=17">
+  <link rel="stylesheet" href="castellari.css?v=23">
+  <link rel="stylesheet" href="admin.css?v=1">
   <script src="castellari-data.js?v=7" defer></script>
-  <script type="module" src="castellari-firebase.js?v=9"></script>
-  <script src="castellari.js?v=18" defer></script>
-  <script type="module" src="admin.js?v=8"></script>
+  <script src="castellari.js?v=22" defer></script>
+  <script type="module" src="admin.js?v=9"></script>
 </head>
 <body data-page="admin">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -42,24 +42,25 @@
   </nav>
 </header>
 <main id="main-content">
-<section class="page-hero">
+<section class="page-hero admin-hero">
   <div class="container">
-    <span class="eyebrow">Gestão Castellari</span>
-    <h1 class="page-title">Painel do Administrador</h1>
-    <p class="lead">Gerencie agenda, catálogo, planos, promoções e perfil da unidade.</p>
+    <h1 class="page-title">Painel da barbearia</h1>
+    <p class="lead">Confira os agendamentos e cuide dos serviços, do Clube e dos horários.</p>
   </div>
 </section>
-<section class="section">
+<section class="section admin-workspace">
   <div class="container">
     <div id="admin-gate" class="booking-block">
-      <h2>Verificando acesso...</h2>
-      <p id="admin-gate-msg">Aguarde enquanto confirmamos sua conta.</p>
+      <h2 id="admin-gate-title">Verificando acesso</h2>
+      <p id="admin-gate-msg" role="status">Aguarde enquanto confirmamos sua conta.</p>
+      <a href="admin.html" id="admin-reload-page" class="button button-small button-outline" hidden>Recarregar página</a>
       <div id="admin-gate-actions" class="record-actions" hidden>
-        <a class="button button-small" href="conta.html">Fazer login</a>
+        <a class="button button-small" href="conta.html">Entrar na minha conta</a>
       </div>
+      <button type="button" id="admin-retry-access" class="button button-small button-outline" hidden>Tentar verificar novamente</button>
       <div id="admin-uid-box" class="plan-interest-box" hidden>
         <div>
-          <strong>Seu UID para cadastro em <code>admins/{uid}</code>:</strong>
+          <strong>Código da conta para solicitar acesso:</strong>
           <div id="admin-uid-value" class="record-code"></div>
         </div>
         <button type="button" id="admin-logout-gate" class="button button-small button-outline">Sair</button>
@@ -68,18 +69,20 @@
 
     <div id="admin-panel" hidden>
       <div class="admin-topbar">
-        <div class="category-list" role="tablist" aria-label="Seções do painel">
+        <div class="category-list" role="group" aria-label="Seções do painel">
           <button type="button" class="category-button" data-admin-tab="agenda" aria-pressed="true">Agenda</button>
-          <button type="button" class="category-button" data-admin-tab="catalog" aria-pressed="false">Serviços & Planos</button>
+          <button type="button" class="category-button" data-admin-tab="catalog" aria-pressed="false">Serviços e planos</button>
           <button type="button" class="category-button" data-admin-tab="promos" aria-pressed="false">Promoções</button>
-          <button type="button" class="category-button" data-admin-tab="profile" aria-pressed="false">Perfil Admin</button>
+          <button type="button" class="category-button" data-admin-tab="profile" aria-pressed="false">Unidade</button>
         </div>
         <button type="button" id="admin-logout-btn" class="button button-small button-outline">Sair</button>
       </div>
 
-      <section data-admin-section="agenda" class="booking-block account-section">
+      <p id="admin-session-feedback" class="auth-feedback" role="status" hidden></p>
+
+      <section data-admin-section="agenda" class="booking-block account-section" aria-labelledby="admin-agenda-title">
         <div class="home-preview-heading">
-          <h2>Agendamentos</h2>
+          <h2 id="admin-agenda-title">Agendamentos</h2>
           <select id="admin-status-filter" class="choice-select admin-filter-select" aria-label="Filtrar por status">
             <option value="">Todos os status</option>
             <option value="pending">Aguardando confirmação</option>
@@ -88,29 +91,32 @@
             <option value="cancelled">Cancelados</option>
           </select>
         </div>
+        <p id="admin-agenda-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="agenda" hidden>Tentar carregar novamente</button>
         <div id="admin-appointments-list" class="stack-list"></div>
 
         <h2 class="admin-subtitle">Solicitações do Clube</h2>
         <div id="admin-plan-requests-list" class="stack-list"></div>
       </section>
 
-      <section data-admin-section="catalog" class="booking-block account-section" hidden>
+      <section data-admin-section="catalog" class="booking-block account-section" aria-labelledby="admin-catalog-title" hidden>
         <div class="home-preview-heading">
           <div>
-            <h2>Catálogo no Firestore</h2>
-            <p class="muted-text">Importe os dados iniciais do protótipo ou ajuste vagas e preços diretamente.</p>
+            <h2 id="admin-catalog-title">Serviços e planos</h2>
+            <p class="muted-text">Ajuste os preços, a duração dos serviços e as vagas do Clube.</p>
           </div>
           <button type="button" id="seed-catalog-btn" class="button button-small">Importar catálogo inicial</button>
         </div>
         <p id="catalog-admin-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="catalog" hidden>Tentar carregar novamente</button>
         <h3 class="admin-subtitle">Planos mensais (vagas)</h3>
         <div id="admin-plans-list" class="stack-list"></div>
         <h3 class="admin-subtitle">Serviços</h3>
         <div id="admin-services-list" class="stack-list"></div>
       </section>
 
-      <section data-admin-section="promos" class="booking-block account-section" hidden>
-        <h2>Promoções para clientes</h2>
+      <section data-admin-section="promos" class="booking-block account-section" aria-labelledby="admin-promos-title" hidden>
+        <h2 id="admin-promos-title">Promoções para clientes</h2>
         <form id="promo-form" class="booking-form">
           <div class="form-grid">
             <div class="field"><label for="promo-title">Título</label><input id="promo-title" type="text" placeholder="Ex.: 15% OFF na Barboterapia" required></div>
@@ -126,17 +132,18 @@
                 <option value="email">Cliente específico (por e-mail)</option>
               </select>
             </div>
-            <div class="field"><label for="promo-email">E-mail (se específico)</label><input id="promo-email" type="email" placeholder="cliente@email.com"></div>
+            <div class="field" id="promo-email-field" hidden><label for="promo-email">E-mail do cliente</label><input id="promo-email" type="email" placeholder="cliente@exemplo.com" disabled></div>
           </div>
           <div class="field"><label for="promo-desc">Descrição</label><input id="promo-desc" type="text" placeholder="Regras ou validade da promoção" required></div>
           <button type="submit" class="button button-small">Salvar promoção</button>
         </form>
         <p id="promo-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="promos" hidden>Tentar carregar novamente</button>
         <div id="admin-promos-list" class="stack-list admin-subtitle"></div>
       </section>
 
-      <section data-admin-section="profile" class="booking-block account-section" hidden>
-        <h2>Perfil do Administrador & Unidade</h2>
+      <section data-admin-section="profile" class="booking-block account-section" aria-labelledby="admin-profile-title" hidden>
+        <h2 id="admin-profile-title">Horários e dados da unidade</h2>
         <p class="muted-text" id="admin-identity"></p>
         <form id="shop-settings-form" class="booking-form">
           <div class="form-grid">
@@ -147,10 +154,22 @@
             <div class="field"><label for="shop-opening-time">Abre às</label><input id="shop-opening-time" type="time" value="09:00" required></div>
             <div class="field"><label for="shop-closing-time">Fecha às</label><input id="shop-closing-time" type="time" value="20:00" required></div>
           </div>
-          <div class="field"><label for="shop-open-days">Dias abertos para agendamento (0=domingo, 6=sábado; separados por vírgula)</label><input id="shop-open-days" type="text" value="1,2,3,4,5,6" required></div>
+          <fieldset class="admin-open-days">
+            <legend>Dias com agendamento</legend>
+            <div class="admin-weekdays">
+              <label><input type="checkbox" name="shop-open-day" value="0"> Dom</label>
+              <label><input type="checkbox" name="shop-open-day" value="1" checked> Seg</label>
+              <label><input type="checkbox" name="shop-open-day" value="2" checked> Ter</label>
+              <label><input type="checkbox" name="shop-open-day" value="3" checked> Qua</label>
+              <label><input type="checkbox" name="shop-open-day" value="4" checked> Qui</label>
+              <label><input type="checkbox" name="shop-open-day" value="5" checked> Sex</label>
+              <label><input type="checkbox" name="shop-open-day" value="6" checked> Sáb</label>
+            </div>
+          </fieldset>
           <button type="submit" class="button button-small">Salvar informações</button>
         </form>
         <p id="settings-feedback" class="auth-feedback" role="status" hidden></p>
+        <button type="button" class="button button-small button-outline" data-admin-retry="profile" hidden>Tentar carregar novamente</button>
       </section>
     </div>
   </div>

@@ -1,0 +1,183 @@
+.admin-hero {
+  padding-block: clamp(28px, 5vw, 58px) 16px;
+}
+
+.admin-hero .page-title {
+  font-size: clamp(32px, 6vw, 54px);
+}
+
+.admin-workspace {
+  padding-block: 16px 56px;
+}
+
+.admin-workspace .booking-block {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 30px);
+}
+
+.admin-workspace #admin-gate {
+  max-width: 38rem;
+}
+
+.admin-workspace #admin-gate-msg {
+  max-width: 55ch;
+}
+
+.admin-workspace :is([data-admin-retry], #admin-retry-access) {
+  margin-block: 12px;
+}
+
+.admin-workspace .admin-topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+}
+
+.admin-workspace .category-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.admin-workspace .category-button {
+  min-height: 44px;
+  padding: 6px;
+  font-size: 14px;
+}
+
+.admin-workspace .admin-filter-select {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.admin-workspace .button {
+  min-height: 44px;
+  white-space: normal;
+}
+
+.admin-workspace .record-card {
+  min-width: 0;
+  padding: clamp(13px, 2vw, 18px);
+  overflow-wrap: anywhere;
+}
+
+.admin-workspace .record-card .form-grid {
+  margin-block-start: 12px;
+}
+
+.admin-workspace .status-pill {
+  flex-shrink: 0;
+  white-space: normal;
+  max-width: 11rem;
+}
+
+.admin-workspace .record-head {
+  flex-wrap: wrap;
+}
+
+.admin-workspace .record-head h3 {
+  margin-top: 0;
+}
+
+.admin-workspace .record-code {
+  margin-bottom: 4px;
+  overflow-wrap: anywhere;
+}
+
+.admin-workspace .auth-feedback:not([hidden]) {
+  margin-block: 10px 12px;
+  font-size: 14px;
+}
+
+.admin-workspace .empty-state {
+  margin: 0;
+  padding: 14px;
+  border: 1px dashed var(--line);
+}
+
+.admin-open-days {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-open-days legend {
+  margin-bottom: 8px;
+  font-weight: 700;
+}
+
+.admin-weekdays {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+  gap: 8px;
+}
+
+.admin-weekdays label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.admin-weekdays label:has(:checked) {
+  border-color: var(--green-2);
+  background: color-mix(in srgb, var(--green-2) 12%, var(--surface));
+}
+
+.admin-weekdays input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--green-2);
+}
+
+.admin-workspace :is(.field input, .field select) {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+
+.admin-workspace #admin-identity {
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 900px) {
+  .admin-workspace :is(#admin-plans-list, #admin-services-list) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-workspace .empty-state {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-workspace .admin-topbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-workspace .admin-topbar > .button {
+    justify-self: start;
+  }
+
+  .admin-workspace .category-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .admin-workspace .home-preview-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .admin-workspace .admin-filter-select {
+    width: 100%;
+  }
+}

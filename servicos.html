@@ -17,10 +17,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
-  <link rel="stylesheet" href="castellari.css?v=17">
+  <link rel="stylesheet" href="castellari.css?v=23">
+  <link rel="stylesheet" href="castellari-vitrine.css?v=1">
   <script src="castellari-data.js?v=7" defer></script>
-  <script type="module" src="castellari-firebase.js?v=9"></script>
-  <script src="castellari.js?v=18" defer></script>
+  <script type="module" src="castellari-firebase.js?v=10"></script>
+  <script src="castellari.js?v=22" defer></script>
 </head>
 <body data-page="services">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -54,10 +55,10 @@
 </header>
 <main id="main-content">
 <section class="page-hero"><div class="container"><span class="eyebrow">Menu Castellari</span><h1 class="page-title">Serviços & Combos</h1><p class="lead">Cortes, barba, rituais de pele e tratamentos exclusivos.</p></div></section>
-<section class="section"><div class="container">
-  <p class="catalog-note">Membros do Clube Castellari contam com preços exclusivos em todos os serviços e combos.</p>
-  <div class="catalog-tools"><div><p class="field-label">Filtrar por categoria</p><div class="category-list" id="category-list" aria-label="Categorias de serviços"></div></div><div class="field"><label for="service-search">Buscar serviço</label><input id="service-search" type="search" placeholder="Ex.: corte, barba, terapia" autocomplete="off"></div></div>
+<section class="section catalog-section" aria-label="Catálogo de serviços"><div class="container">
+  <div class="catalog-tools"><div><p class="field-label">Filtrar por categoria</p><div class="category-list" id="category-list" role="group" aria-label="Categorias de serviços"></div></div><div class="field"><label for="service-search">Buscar serviço</label><input id="service-search" type="search" placeholder="Ex.: corte, barba, terapia" autocomplete="off"></div></div>
   <p class="result-count" id="service-count" aria-live="polite"></p><div class="card-grid" id="services-grid" aria-busy="true"><article class="service-card skeleton-card" aria-hidden="true"></article><article class="service-card skeleton-card" aria-hidden="true"></article><article class="service-card skeleton-card" aria-hidden="true"></article></div><noscript><style>.skeleton-card,.skeleton-line{display:none!important}</style><p class="catalog-note">Ative o JavaScript para ver os serviços.</p></noscript>
+  <p class="catalog-note service-club-note">Membros do Clube Castellari contam com preços exclusivos em todos os serviços e combos. <a href="planos.html">Ver planos mensais</a>.</p>
 </div></section>
 </main>
 <footer class="site-footer">

@@ -3121,6 +3121,7 @@ body.booking-dialog-open {
 
 .record-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   justify-content: space-between;
   gap: 12px;
@@ -3129,6 +3130,7 @@ body.booking-dialog-open {
 .record-head h3 {
   margin: 4px 0 0;
   font: 600 18px/1.2 var(--serif);
+  overflow-wrap: anywhere;
 }
 
 .record-code {
@@ -3161,7 +3163,8 @@ body.booking-dialog-open {
   font-weight: 800;
   letter-spacing: .06em;
   text-transform: uppercase;
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .status-confirmed {
@@ -3206,5 +3209,51 @@ body.booking-dialog-open {
 @media (max-width: 760px) {
   .account-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.booking-availability-state,
+#booking-times > .empty-state,
+#booking-days > .empty-state {
+  grid-column: 1 / -1;
+}
+
+.booking-availability-state {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.booking-availability-state p {
+  margin: 0;
+}
+
+.booking-dialog-close,
+.booking-text-button {
+  min-height: 44px;
+}
+
+.booking-dialog-close {
+  min-width: 44px;
+}
+
+.booking-dialog input {
+  font-size: max(16px, 1rem);
+}
+
+@media (max-width: 480px) {
+  body[data-page="booking"] #booking-days .choice-button,
+  body[data-page="booking"] #booking-times .choice-button {
+    min-height: 44px;
+  }
+
+  .record-actions .button {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
   }
 }

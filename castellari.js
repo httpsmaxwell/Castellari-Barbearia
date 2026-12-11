@@ -384,19 +384,35 @@
       : "A equipe confirmará condições e disponibilidade com você.";
 
     const planGoogleBtn = $("#plan-google-login");
+    const planSubmit = $("button[type='submit']", form);
+    const planStatus = $("#plan-interest-status");
+    const setPlanStatus = (message = "") => {
+      planStatus.textContent = message;
+      planStatus.hidden = !message;
+    };
     if (planGoogleBtn) {
       planGoogleBtn.addEventListener("click", async () => {
-        if (!fb()) return;
+        const api = fb();
+        if (!api || navigator.onLine === false) {
+          setPlanStatus("Não foi possível conectar. Confira sua internet e tente entrar novamente.");
+          return;
+        }
+        planGoogleBtn.disabled = true;
+        setPlanStatus("Abrindo o acesso com Google…");
         try {
-          await fb().signInWithGoogle();
+          await api.signInWithGoogle();
+          setPlanStatus();
         } catch (err) {
-          alert(fb().formatFirebaseError(err));
+          setPlanStatus(api.formatFirebaseError(err));
+        } finally {
+          planGoogleBtn.disabled = false;
         }
       });
     }
 
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      if (planSubmit.disabled) return;
       const phoneInput = $("#plan-client-phone");
       if (phoneInput && !isValidPhone(phoneInput.value)) {
         phoneInput.setCustomValidity("Informe um WhatsApp com DDD (10 ou 11 dígitos).");
@@ -404,33 +420,34 @@
         return;
       }
 
-      if (!fb()) {
-        alert("O envio de solicitações está temporariamente indisponível. Tente novamente mais tarde ou fale com a barbearia.");
+      const api = fb();
+      if (!api || navigator.onLine === false) {
+        setPlanStatus("Não foi possível conectar. Seus dados continuam preenchidos. Tente novamente quando voltar a conexão.");
+        return;
+      }
+      if (!currentUser) {
+        setPlanStatus("Entre com Google ou e-mail para enviar a solicitação.");
         return;
       }
 
-      if (fb() && currentUser) {
-        try {
-          const result = await fb().createPlanRequest({
-            user: currentUser,
-            plan,
-            clientName: $("#plan-client-name").value,
-            clientPhone: phoneInput.value,
-          });
-          $("#plan-success-note").textContent =
-            "Sua solicitação para o plano " + (result.planName || plan.name) + " foi registrada. Acompanhe o status em Minha Conta.";
-        } catch (err) {
-          alert(fb().formatFirebaseError(err));
-          return;
-        }
-      } else if (fb() && !currentUser) {
-        alert("Entre com sua conta Google ou e-mail antes de enviar a solicitação.");
+      const name = $("#plan-client-name").value.trim();
+      planSubmit.disabled = true;
+      setPlanStatus("Enviando sua solicitação…");
+      try {
+        const result = await api.createPlanRequest({ user: currentUser, plan, clientName: name, clientPhone: phoneInput.value });
+        $("#plan-success-note").textContent =
+          "Sua solicitação para o plano " + (result.planName || plan.name) + " foi registrada. Acompanhe o status em Minha Conta.";
+      } catch (err) {
+        setPlanStatus(api.formatFirebaseError(err));
         return;
+      } finally {
+        planSubmit.disabled = false;
       }
 
+      setPlanStatus();
       $("#plan-interest").hidden = true;
       $("#plan-interest-success").hidden = false;
-      $("#plan-success-name").textContent = $("#plan-client-name").value.trim().split(/\s+/)[0];
+      $("#plan-success-name").textContent = name.split(/\s+/)[0];
       $("#plan-success-title").textContent = plan.name;
     });
   }
@@ -839,7 +856,7 @@
           ? '<span class="barber-card-badge">★ Destaque</span>'
           : "";
         return (
-          '<button type="button" class="barber-choice-card ' + (isSel ? "is-selected" : "") + '" data-barber-choice="' + escapeHTML(b.id) + '">' +
+          '<button type="button" class="barber-choice-card ' + (isSel ? "is-selected" : "") + '" aria-pressed="' + String(isSel) + '" data-barber-choice="' + escapeHTML(b.id) + '">' +
           badgeHtml +
           '<div class="barber-card-avatar-wrap">' + photoHtml + "</div>" +
           '<div class="barber-card-info">' +
@@ -852,6 +869,7 @@
 
       $$("[data-barber-choice]", barbersGrid).forEach((btn) => {
         btn.addEventListener("click", () => {
+          if (barberSelect.value !== btn.dataset.barberChoice) selectedTime = null;
           barberSelect.value = btn.dataset.barberChoice;
           renderBarbersGrid();
           $$("[data-barber-choice]", barbersGrid).find((item) => item.dataset.barberChoice === barberSelect.value)?.focus();
@@ -946,7 +964,10 @@
         return;
       }
       if (availabilityError) {
-        timeRoot.innerHTML = '<p class="empty-state" role="status">Não foi possível consultar os horários agora.</p><button type="button" class="button button-small button-outline" data-retry-availability>Tentar novamente</button>';
+        const message = navigator.onLine === false
+          ? "Sem conexão. Seu agendamento continua aqui. Reconecte-se para consultar os horários."
+          : "Não foi possível consultar os horários agora. Tente novamente.";
+        timeRoot.innerHTML = '<div class="booking-availability-state"><p role="status">' + message + '</p><button type="button" class="button button-small button-outline" data-retry-availability>Tentar novamente</button></div>';
         timeRoot.setAttribute("aria-busy", "false");
         return;
       }
@@ -955,8 +976,16 @@
         timeRoot.setAttribute("aria-busy", "true");
         return;
       }
+      const available = times.filter((time) => !isTimeUnavailable(time, duration));
+      if (!available.length) {
+        const message = times.length ? "Todos os horários desta data estão ocupados. Escolha outro dia." : "Não há horários nesta data para a duração selecionada. Escolha outro dia.";
+        timeRoot.innerHTML = '<p class="empty-state" role="status">' + message + '</p>';
+        timeRoot.setAttribute("aria-busy", "false");
+        return;
+      }
+      const availableTimes = new Set(available);
       timeRoot.innerHTML = times.map((time) => {
-        const busy = isTimeUnavailable(time, duration);
+        const busy = !availableTimes.has(time);
         const pressed = !busy && selectedTime === time;
         return '<button type="button" class="choice-button" data-time="' + time + '" aria-pressed="' + String(pressed) + '"' + (busy ? " disabled" : "") + ">" + time + "</button>";
       }).join("") || '<p class="empty-state">Não há horários que comportem os serviços selecionados.</p>';
@@ -975,6 +1004,11 @@
       }
       availabilityReady = false;
       availabilityError = false;
+      if (navigator.onLine === false) {
+        availabilityError = true;
+        renderTimeButtons();
+        return;
+      }
       renderTimeButtons();
       try {
         const dateIso = selectedDay.iso;
@@ -1009,12 +1043,16 @@
         if (requestId !== availabilityRequest) return;
         availabilityReady = false;
         availabilityError = true;
-        selectedTime = null;
-        persistBooking();
-        updateSummary();
         renderTimeButtons();
       }
     }
+
+    window.addEventListener("offline", () => {
+      if (selectedDay && !submittingBooking) refreshAvailability();
+    });
+    window.addEventListener("online", () => {
+      if (selectedDay && !submittingBooking && !$("#booking-workflow").hidden) refreshAvailability();
+    });
 
     timeRoot.addEventListener("click", (event) => {
       if (event.target.closest("[data-retry-availability]")) refreshAvailability();
@@ -1149,6 +1187,7 @@
     dayRoot.addEventListener("click", (event) => {
       const button = event.target.closest("[data-day]");
       if (!button) return;
+      if (selectedDay?.iso !== button.dataset.day) selectedTime = null;
       selectedDay = days.find((day) => day.iso === button.dataset.day) || null;
       $$("[data-day]", dayRoot).forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
       const dateLabel = $("#selected-date-label");
@@ -1291,14 +1330,19 @@
     }
 
     window.addEventListener("castellari:catalog-updated", () => {
+      selected.forEach((serviceId) => {
+        if (!SERVICES.some((service) => service.id === serviceId)) selected.delete(serviceId);
+      });
       renderServiceTabs();
       renderServiceList();
       renderSelectedChips();
       renderQuickChoices();
       populateBarberSelect(barberSelect.value);
+      if (!barberSelect.value) selectedTime = null;
       renderBarbersGrid();
-      renderTimeButtons();
+      persistBooking();
       updateSummary();
+      refreshAvailability();
     });
 
     // Inicializa sempre na etapa correspondente sem bloquear se faltou algo
@@ -1339,18 +1383,37 @@
         return;
       }
 
-      if (!fb()) {
-        $("#booking-error").hidden = false;
-        $("#booking-error").textContent = "O agendamento está temporariamente indisponível. Tente novamente mais tarde ou fale com a barbearia.";
+      if (!fb() || navigator.onLine === false) {
+        showBookingAlert(navigator.onLine === false
+          ? "Sem conexão. Reconecte-se para confirmar. Suas escolhas foram mantidas."
+          : "O agendamento está temporariamente indisponível. Tente novamente mais tarde ou fale com a barbearia.");
+        return;
+      }
+
+      const chosen = chosenServices();
+      const totalDuration = chosen.reduce((sum, service) => sum + Number(service.duration || 0), 0);
+      if (!availabilityReady || !barberSelect.value || isTimeUnavailable(selectedTime, totalDuration)) {
+        if (availabilityReady) {
+          selectedTime = null;
+          persistBooking();
+        }
+        goToStep(3);
+        renderTimeButtons();
+        showBookingAlert("Confira os horários disponíveis antes de confirmar.");
         return;
       }
 
       const barber = BARBERS.find((person) => person.id === barberSelect.value);
-      const chosen = chosenServices();
-      let totalPrice = chosen.reduce((sum, service) => sum + service.price, 0);
-      const totalDuration = chosen.reduce((sum, service) => sum + service.duration, 0);
+      const totalPrice = chosen.reduce((sum, service) => sum + service.price, 0);
+      const bookingDay = selectedDay;
+      const bookingTime = selectedTime;
+      const bookingName = $("#client-name").value.trim();
       let assignedBarber = barber;
-      if (fb() && currentUser) {
+      if (!currentUser) {
+        openDetailsDialog();
+        return;
+      }
+      {
         submittingBooking = true;
         updateSummary();
         try {
@@ -1358,12 +1421,12 @@
             user: currentUser,
             serviceIds: chosen.map((s) => s.id),
             barberId: barberSelect.value,
-            dateIso: selectedDay.iso,
-            dateFull: selectedDay.full,
-            time: selectedTime,
+            dateIso: bookingDay.iso,
+            dateFull: bookingDay.full,
+            time: bookingTime,
             totalPrice,
             totalDuration,
-            clientName: $("#client-name").value,
+            clientName: bookingName,
             clientPhone: phoneInput.value,
           });
           assignedBarber = BARBERS.find((person) => person.id === result.barberId) || {
@@ -1381,18 +1444,18 @@
         }
       }
 
-      $("#success-name").textContent = $("#client-name").value.trim().split(/\s+/)[0];
+      $("#success-name").textContent = bookingName.split(/\s+/)[0];
       $("#success-services").textContent = chosen.map((service) => service.name).join(", ");
-      $("#success-date").textContent = selectedDay.full + " às " + selectedTime;
+      $("#success-date").textContent = bookingDay.full + " às " + bookingTime;
       $("#success-professional").textContent = assignedBarber ? assignedBarber.name : "Sem preferência";
       $("#success-total").textContent = money(totalPrice);
 
       const whatsBtn = $("#success-whatsapp-btn");
       if (whatsBtn) {
-        const clientFirstName = $("#client-name").value.trim();
+        const clientFirstName = bookingName;
         const barberText = assignedBarber ? assignedBarber.name : "Primeiro disponível";
         const servText = chosen.map((s) => s.name).join(", ");
-        const whatsMsg = `Olá, Barbearia Castellari! Fiz um agendamento pelo site:\n\n👤 *Cliente:* ${clientFirstName}\n✂️ *Serviço(s):* ${servText}\n💈 *Profissional:* ${barberText}\n📅 *Data:* ${selectedDay.full} às ${selectedTime}\n💰 *Valor estimado:* ${money(totalPrice)}\n\nAguardo confirmação!`;
+        const whatsMsg = `Olá, Barbearia Castellari! Fiz um agendamento pelo site:\n\n👤 *Cliente:* ${clientFirstName}\n✂️ *Serviço(s):* ${servText}\n💈 *Profissional:* ${barberText}\n📅 *Data:* ${bookingDay.full} às ${bookingTime}\n💰 *Valor estimado:* ${money(totalPrice)}\n\nAguardo confirmação!`;
         whatsBtn.href = "https://wa.me/559285803578?text=" + encodeURIComponent(whatsMsg);
       }
 
@@ -1455,7 +1518,13 @@
       }
     });
 
-    const remote = await api.loadCatalogFromFirestore();
+    let remote;
+    try {
+      remote = await api.loadCatalogFromFirestore();
+    } catch (_) {
+      return; // O catálogo local continua disponível se a leitura remota falhar.
+    }
+    if (!remote) return;
     let updated = false;
     if (remote.settings) {
       const openDays = Array.isArray(remote.settings.openDays)
@@ -1504,7 +1573,6 @@
     }
     if (updated) {
       renderAllViews();
-      window.dispatchEvent(new CustomEvent("castellari:catalog-updated"));
     }
   }
 

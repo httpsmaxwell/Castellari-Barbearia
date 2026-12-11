@@ -10,7 +10,7 @@ const os = require('node:os');
 
 let browser, server, origin;
 before(async () => {
-  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'castellari.css', 'castellari.js', 'castellari-data.js']);
+  const allowed = new Set(['index.html', 'planos.html', 'agendar.html', 'castellari.css', 'castellari-vitrine.css', 'castellari.js', 'castellari-data.js']);
   server = createServer(async (req, res) => {
     const file = new URL(req.url, 'http://localhost').pathname.slice(1);
     if (!allowed.has(file) && !/^img\/equipe\/[a-z0-9-]+\.jpg$/.test(file)) { res.writeHead(404).end(); return; }
@@ -45,7 +45,10 @@ const firebaseFixture = `
       return { name: 'Cliente Teste', phone: '' };
     },
     loadCatalogFromFirestore: async () => ({}),
-    getBookedTimesForDay: async () => [],
+    getBookedTimesForDay: async () => {
+      if (fixture.failAvailability) throw new Error('Consulta indisponível.');
+      return [];
+    },
     signInWithEmail: signIn,
     signInWithGoogle: signIn,
     registerWithEmail: async ({ email, password }) => {
@@ -193,6 +196,28 @@ test('mobile: Google login, small viewport, and failed booking keep the selectio
     assert.equal(await next.isEnabled(), true);
     assert.equal(await page.locator('#booking-success').isVisible(), false);
     assert.equal(await page.locator('#recap-services').innerText(), 'Corte');
+    assert.deepEqual(errors, []);
+  } finally { await context.close(); }
+});
+
+test('mobile: an availability failure keeps the chosen time until a date actually changes', async () => {
+  const { context, page, errors } = await openBooking();
+  try {
+    const saved = await page.locator('#recap-datetime').innerText();
+    await page.locator('[data-step-indicator="3"]').click();
+    await page.evaluate(() => {
+      window.bookingTest.failAvailability = true;
+      window.dispatchEvent(new Event('online'));
+    });
+    const retry = page.getByRole('button', { name: 'Tentar novamente' });
+    await retry.waitFor();
+    assert.equal(await page.locator('#recap-datetime').textContent(), saved);
+    await page.evaluate(() => { window.bookingTest.failAvailability = false; });
+    await retry.click();
+    await page.locator('[data-time][aria-pressed="true"]').waitFor();
+    await page.locator('[data-day]').nth(1).click();
+    await page.locator('[data-time]:not([disabled])').first().waitFor();
+    assert.equal(await page.locator('[data-time][aria-pressed="true"]').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
