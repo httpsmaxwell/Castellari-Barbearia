@@ -149,6 +149,16 @@ test('mobile: summary, email login, contact, explicit confirmation and duplicate
     assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 1);
     await page.evaluate(() => window.bookingTest.finishBooking());
     await page.locator('#booking-success').waitFor({ state: 'visible' });
+    await page.setViewportSize({ width: 360, height: 800 });
+    const links = page.locator('#booking-success .record-actions a');
+    assert.deepEqual(await links.allTextContents(), ['Abrir no WhatsApp', 'Ver em Minha Conta', 'Voltar ao catálogo']);
+    const boxes = await links.evaluateAll(items => items.map(item => {
+      const { left, width, height, top } = item.getBoundingClientRect();
+      return { left, width, height, top };
+    }));
+    assert.ok(boxes.every(box => box.left === boxes[0].left && box.width === boxes[0].width && box.height === boxes[0].height && box.height >= 44));
+    assert.ok(boxes[0].top < boxes[1].top && boxes[1].top < boxes[2].top);
+    await page.screenshot({ path: path.join(os.tmpdir(), 'castellari-confirmacao-botoes.png'), fullPage: true });
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 });
@@ -405,7 +415,9 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     assert.deepEqual(await page.locator('#home-services-grid h3').allTextContents(), ['Corte', 'Barba', 'Barboterapia', 'Corte Infantil']);
     assert.equal(await page.locator('#home-services-grid a').first().getAttribute('href'), 'agendar.html?service=corte-tradicional');
     assert.ok(await page.locator('#home-team-grid a[href^="agendar.html?barber="]').count());
-    assert.equal(await page.locator('.home-faq details').count(), 6);
+    assert.equal(await page.locator('.home-faq details').count(), 3);
+    assert.equal(await page.locator('main > .home-hero + #clube').count(), 1);
+    assert.equal(await page.locator('.shop-hours').count(), 1);
     const combos = page.locator('#promotional-combos-grid .service-card');
     assert.deepEqual(await combos.locator('h3').allTextContents(), ['Rápido e Eficiente', 'Visual Completo', 'Pele em Dia']);
     assert.deepEqual(await combos.locator('.service-badge').allTextContents(), Array(3).fill('Valor promocional'));
@@ -414,10 +426,8 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     assert.equal(await page.locator('[data-offer=clubFrom85]').isVisible(), false);
     assert.match(await page.locator('.home-location .shop-hours').innerText(), /Domingo, 9h às 13h/);
     assert.deepEqual(await page.locator('.home-club-card h3').allTextContents(), ['ESSENCIAL - Corte', 'ESSENCIAL - Corte + Barba']);
-    assert.equal(await page.locator('.home-club-plan-label').count(), 2);
     assert.equal(await page.locator('.home-club-benefit').first().isVisible(), false);
-    assert.deepEqual(await page.locator('.home-club-price small').allTextContents(), ['Mensalidade', 'Mensalidade']);
-    assert.match(await page.locator('#home-club-more-copy').innerText(), /mais 4 planos mensais/);
+    assert.equal(await page.locator('.home-club-price span').filter({ hasText: 'por mês' }).count(), 2);
     assert.equal(await page.locator('#home-club-all-link').innerText(), 'Comparar os 6 planos mensais →');
     assert.deepEqual(await page.locator('.home-club-card a').evaluateAll(links => links.map(link => new URL(link.href).searchParams.get('plano'))), ['essencial-corte', 'essencial-corte-barba']);
     assert.equal(await page.locator('a[href="planos.html"]').count() > 0, true);
@@ -488,7 +498,6 @@ test('compact layouts: shared contact, sticky header and no horizontal overflow 
           const position = await page.evaluate(() => {
             window.scrollTo({ top: 500, behavior: 'instant' });
             const header = document.querySelector('.site-header').getBoundingClientRect();
-            const booking = document.querySelector('.header-actions [data-nav=booking]').getBoundingClientRect();
             const contact = document.querySelector('.whatsapp-shortcut').getBoundingClientRect();
             const menu = document.querySelector('[data-menu-toggle]').getBoundingClientRect();
             const logo = document.querySelector('.header-row .brand').getBoundingClientRect();
@@ -496,14 +505,14 @@ test('compact layouts: shared contact, sticky header and no horizontal overflow 
             return {
               overflow: Math.max(document.documentElement.scrollWidth, main.scrollWidth) > innerWidth,
               header: Math.round(header.top),
-              bookingVisible: booking.top >= 0 && booking.right <= innerWidth && booking.height >= 44,
+              bookingLinks: document.querySelectorAll('.site-header a[href="agendar.html"]').length,
               contactInHeader: contact.top >= header.top && contact.bottom <= header.bottom && contact.right <= innerWidth && contact.width >= 44,
               contactOverlap: contact.left < menu.right && menu.left < contact.right,
               menuVisible: menu.top >= 0 && menu.right <= innerWidth && menu.height >= 44,
-              brandOverlap: logo.right > (booking.width ? booking.left : document.querySelector('[data-theme-toggle]').getBoundingClientRect().left),
+              brandOverlap: logo.right > document.querySelector('[data-theme-toggle]').getBoundingClientRect().left,
             };
           });
-          assert.deepEqual(position, { overflow: false, header: 0, bookingVisible: true, contactInHeader: true, contactOverlap: false, menuVisible: true, brandOverlap: false }, `${route} ${width}px ${theme}`);
+          assert.deepEqual(position, { overflow: false, header: 0, bookingLinks: 0, contactInHeader: true, contactOverlap: false, menuVisible: true, brandOverlap: false }, `${route} ${width}px ${theme}`);
           await page.locator('[data-menu-toggle]').click();
           assert.equal(await page.locator('.mobile-contact-link').isVisible(), true);
           await page.locator('[data-menu-toggle]').click();

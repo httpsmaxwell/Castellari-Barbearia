@@ -226,9 +226,6 @@
   function initContactShortcut() {
     const actions = $(".header-actions");
     if (!actions) return;
-    if (!$("[data-nav=booking]", actions)) {
-      actions.insertAdjacentHTML("afterbegin", '<a class="button button-small" data-nav="booking" href="agendar.html">Agendar horário</a>');
-    }
     const link = document.createElement("a");
     link.className = "whatsapp-shortcut";
     link.href = whatsappLink("Olá! Vim pelo site da Barbearia Castellari e gostaria de saber mais.");
@@ -344,21 +341,17 @@
       const soldOut = plan.slots === 0 || plan.badge === "Esgotado";
       const action = soldOut ? "Entrar na lista de espera" : "Tenho interesse";
       const shortAction = soldOut ? "Lista de espera" : "Tenho interesse";
-      return '<article class="home-club-card"><span class="home-club-plan-label">Assinatura mensal</span><h3>' + escapeHTML(plan.name) + '</h3>' +
+      return '<article class="home-club-card"><h3>' + escapeHTML(plan.name) + '</h3>' +
         '<p>' + escapeHTML(plan.days || "Consulte os dias de atendimento") + '</p>' +
         (plan.discount ? '<p class="home-club-benefit">' + escapeHTML(plan.discount) + '</p>' : '') +
-        '<div class="home-club-card-footer"><div class="home-club-price"><small>Mensalidade</small>' + money(plan.price) + '<span> por mês</span></div>' +
+        '<div class="home-club-card-footer"><div class="home-club-price">' + money(plan.price) + '<span> por mês</span></div>' +
         '<a class="button button-small" href="agendar.html?plano=' + encodeURIComponent(plan.id) + '" aria-label="' + escapeHTML(action + ': ' + plan.name) + '">' +
         '<span class="home-club-action-full">' + action + '</span><span class="home-club-action-short">' + shortAction + '</span><span aria-hidden="true">→</span></a></div></article>';
     }).join("") || '<p class="empty-state">Nenhum plano disponível no momento. Fale com a barbearia para consultar opções.</p>';
     const more = $("#home-club-more");
     more.hidden = PLANS.length === 0;
     if (PLANS.length) {
-      const remaining = PLANS.length - chosen.length;
-      $("#home-club-more-copy").textContent = remaining > 0
-        ? "Além destes, há mais " + remaining + (remaining === 1 ? " plano mensal" : " planos mensais") + " para comparar."
-        : "Compare benefícios e condições de todos os planos mensais.";
-      $("#home-club-all-link").textContent = "Comparar os " + PLANS.length + (PLANS.length === 1 ? " plano mensal →" : " planos mensais →");
+      $("#home-club-all-link").textContent = PLANS.length === 1 ? "Ver o plano mensal →" : "Comparar os " + PLANS.length + " planos mensais →";
     }
     grid.setAttribute("aria-busy", "false");
   }

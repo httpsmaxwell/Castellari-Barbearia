@@ -622,16 +622,6 @@ svg {
   text-wrap: balance;
 }
 
-.home-club-plan-label {
-  display: block;
-  margin-bottom: 12px;
-  color: var(--gold);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-
 .home-club-card > p {
   margin: 0;
   color: var(--muted);
@@ -665,15 +655,6 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
-.home-club-price small {
-  display: block;
-  margin-bottom: 6px;
-  color: var(--muted);
-  font: 800 10px/1 var(--sans);
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-
 .home-club-price span {
   color: var(--ink);
   font: 600 14px/1 var(--sans);
@@ -688,12 +669,6 @@ svg {
   margin-top: 18px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
-}
-
-.home-club-more p {
-  margin: 0;
-  color: var(--muted);
-  font-size: 14px;
 }
 
 @media (max-width: 760px) {
@@ -2194,6 +2169,25 @@ body.booking-dialog-open {
   color: var(--ink);
 }
 
+.booking-success .record-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  max-width: 38rem;
+}
+
+.booking-success .record-actions .button {
+  min-height: 44px;
+  padding-block: 8px;
+  text-align: center;
+  white-space: normal;
+}
+
+@media (max-width: 600px) {
+  .booking-success .record-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2742,10 +2736,6 @@ body.booking-dialog-open {
     width: min(calc(100% - 28px), var(--content));
   }
 
-  .header-actions .button-small {
-    display: none;
-  }
-
   .hero-grid {
     padding-block: 28px 16px;
   }
@@ -2771,10 +2761,6 @@ body.booking-dialog-open {
     padding: 14px 16px;
   }
 
-  body[data-page="home"] .home-club-plan-label {
-    margin-bottom: 5px;
-  }
-
   body[data-page="home"] .home-club-card h3 {
     margin-bottom: 3px;
     font-size: 20px;
@@ -2792,10 +2778,6 @@ body.booking-dialog-open {
 
   body[data-page="home"] .home-club-price {
     font-size: clamp(23px, 6vw, 27px);
-  }
-
-  body[data-page="home"] .home-club-price small {
-    margin-bottom: 3px;
   }
 
   body[data-page="home"] .home-club-price span {
@@ -3203,7 +3185,6 @@ body.booking-dialog-open {
 /* O recorte horizontal mantém a página como referência do cabeçalho aderente. */
 html, body { overflow-x: clip; }
 .site-header { background: var(--paper); backdrop-filter: none; }
-.header-actions .button[data-nav="booking"] { display: inline-flex; min-height: 44px; }
 .whatsapp-shortcut {
   position: fixed;
   z-index: 35;
@@ -3282,8 +3263,6 @@ img[data-portrait].is-loaded { visibility: visible; }
   .brand { flex-shrink: 0; }
   .brand-lockup, .header-row .brand-name { display: none; }
   .brand-symbol { display: block; }
-  .header-actions .button[data-nav="booking"] { min-height: 44px; padding-inline: 8px; font-size: .7rem; white-space: nowrap; }
-  .header-actions .button[data-nav="booking"] span { display: none; }
   .whatsapp-shortcut {
     position: static;
     min-width: 44px;
