@@ -398,14 +398,18 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     await page.goto(origin + '/index.html');
     assert.equal(await page.locator('.hero-booking-button').getAttribute('href'), 'agendar.html');
     assert.equal(await page.locator('.hero-actions a[href="#clube"]').count(), 1);
+    const account = page.locator('.hero-account-access a');
+    assert.equal(await account.innerText(), 'Minha conta');
+    assert.equal(await account.getAttribute('href'), 'conta.html');
+    assert.ok((await account.boundingBox()).y < 700);
     assert.deepEqual(await page.locator('#home-services-grid h3').allTextContents(), ['Corte', 'Barba', 'Barboterapia', 'Corte Infantil']);
     assert.equal(await page.locator('#home-services-grid a').first().getAttribute('href'), 'agendar.html?service=corte-tradicional');
     assert.ok(await page.locator('#home-team-grid a[href^="agendar.html?barber="]').count());
     assert.equal(await page.locator('.home-faq details').count(), 6);
     const combos = page.locator('#promotional-combos-grid .service-card');
-    assert.deepEqual(await combos.locator('h3').allTextContents(), ['Rápido e Eficiente', 'Visual Completo', 'Pele em Dia', 'Essencial', 'Cuidado Total', 'Premium', 'Experiência Completa']);
-    assert.deepEqual(await combos.locator('.service-badge').allTextContents(), Array(7).fill('Valor promocional'));
-    assert.match(await combos.last().innerText(), /R\$\s*250,00/);
+    assert.deepEqual(await combos.locator('h3').allTextContents(), ['Rápido e Eficiente', 'Visual Completo', 'Pele em Dia']);
+    assert.deepEqual(await combos.locator('.service-badge').allTextContents(), Array(3).fill('Valor promocional'));
+    assert.match(await combos.last().innerText(), /R\$\s*160,00/);
     assert.equal(await combos.first().getAttribute('href'), 'agendar.html?service=combo-7-rapido-eficiente');
     assert.equal(await page.locator('[data-offer=clubFrom85]').isVisible(), false);
     assert.match(await page.locator('.home-location .shop-hours').innerText(), /Domingo, 9h às 13h/);
@@ -422,6 +426,11 @@ test('homepage: catalog and team previews, two plans and direct contact', async 
     await page.setViewportSize({ width: 320, height: 568 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.setViewportSize({ width: 390, height: 700 });
+    await page.getByRole('link', { name: 'Ver todos os combos' }).click();
+    assert.match(page.url(), /\/servicos\.html#combos$/);
+    await combos.nth(6).waitFor();
+    assert.deepEqual(await combos.locator('h3').allTextContents(), ['Rápido e Eficiente', 'Visual Completo', 'Pele em Dia', 'Essencial', 'Cuidado Total', 'Premium', 'Experiência Completa']);
+    await page.goto(origin + '/index.html');
     await page.locator('#home-club-all-link').click();
     assert.equal(await page.locator('h1').innerText(), 'Planos mensais');
     await page.locator('.plan-card h3').nth(5).waitFor();
@@ -531,8 +540,8 @@ test('availability distinguishes a failed lookup from a fully booked schedule', 
   } finally { await context.close(); }
 });
 
-test('Saturday and Sunday respect the updated closing hours when enabled in the agenda', async () => {
-  const settings = { openDays: [0, 1, 2, 3, 4, 5, 6], openingTime: '09:00', closingTime: '20:00' };
+test('default agenda includes Sunday and respects the closing hours of both weekend days', async () => {
+  const settings = { openingTime: '09:00', closingTime: '20:00' };
   const { context, page } = await openBooking({ fixedDate: '2026-12-11T14:00:00Z', catalog: { settings }, stopAtTimes: true });
   try {
     await page.locator('[data-time]:enabled').first().waitFor();
@@ -540,7 +549,9 @@ test('Saturday and Sunday respect the updated closing hours when enabled in the 
     assert.equal(await page.locator('[data-time]').last().getAttribute('data-time'), '18:00');
     await page.locator('[data-day="2026-12-13"]').click();
     await page.locator('[data-time]:enabled').first().waitFor();
+    assert.equal(await page.locator('[data-time]').first().getAttribute('data-time'), '09:00');
     assert.equal(await page.locator('[data-time]').last().getAttribute('data-time'), '12:00');
+    assert.equal(await page.evaluate(() => window.bookingTest.bookings.length), 0);
   } finally { await context.close(); }
 });
 

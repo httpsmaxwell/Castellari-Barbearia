@@ -372,7 +372,7 @@ async function refreshCatalog(current) {
   $("#shop-unit").value = settings.unit || "Planalto · Manaus, AM";
   $("#shop-opening-time").value = settings.openingTime || "09:00";
   $("#shop-closing-time").value = settings.closingTime || "20:00";
-  const openDays = Array.isArray(settings.openDays) ? settings.openDays : [1, 2, 3, 4, 5, 6];
+  const openDays = Array.isArray(settings.openDays) ? settings.openDays : window.CastellariData.DEFAULT_OPEN_DAYS;
   $$('[name="shop-open-day"]').forEach((input) => { input.checked = openDays.includes(Number(input.value)); });
 }
 
@@ -449,7 +449,7 @@ async function startAdmin() {
       getAllPlanRequests, getAllPromotions, loadCatalogFromFirestore, logout,
       onAuthChange, saveCatalogItem, savePromotion, saveShopSettings,
       seedCatalogFromLocal, updateAppointmentStatus, updatePlanRequestStatus,
-    } = await import("./castellari-firebase.js?v=11"));
+    } = await import("./castellari-firebase.js?v=12"));
   } catch (_) {
     clearTimeout(timeout);
     title.textContent = "Painel temporariamente indisponível";

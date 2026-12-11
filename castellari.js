@@ -8,7 +8,7 @@
     return [...new Set([...SERVICES, ...data.CONTACT_SERVICES].map((service) => service.category))];
   }
   let CATEGORIES = serviceCategories();
-  let SHOP_SETTINGS = { openingTime: "09:00", closingTime: "20:00", openDays: [1, 2, 3, 4, 5, 6], slotIntervalMinutes: 60 };
+  let SHOP_SETTINGS = { openingTime: "09:00", closingTime: "20:00", openDays: data.DEFAULT_OPEN_DAYS, slotIntervalMinutes: 60 };
   const BOOKING_STORAGE_KEY = "castellari-booking";
   const THEME_STORAGE_KEY = "castellari-theme-preference";
   const WHATSAPP_URL = data.SHOP_INFO?.whatsappUrl || "https://wa.me/5592985803578";
@@ -136,15 +136,6 @@
     });
   }
 
-  function updateAccountLinks(user) {
-    const label = user
-      ? "Conta (" + String(user.displayName || user.email || "Cliente").trim().split(/\s+/)[0] + ")"
-      : "Entrar";
-    $$("[data-account-link]").forEach((link) => {
-      link.textContent = label;
-    });
-  }
-
   function serviceCard(service, index) {
     const hasClubPrice = service.clubPrice && service.clubPrice < service.price;
     const hasOriginalPrice = service.originalPrice && service.originalPrice > service.price;
@@ -167,7 +158,8 @@
     const grid = $("#promotional-combos-grid");
     if (!grid) return;
     const combos = data.PROMOTIONAL_COMBOS.map((id) => SERVICES.find((service) => service.id === id)).filter(Boolean);
-    grid.innerHTML = combos.map(serviceCard).join("");
+    const visible = grid.dataset.previewLimit ? combos.slice(0, Number(grid.dataset.previewLimit)) : combos;
+    grid.innerHTML = visible.map(serviceCard).join("");
     grid.closest("section").hidden = combos.length === 0;
   }
 
@@ -1634,7 +1626,6 @@
     api.onAuthChange(async (user) => {
       currentUser = user;
       currentProfile = null;
-      updateAccountLinks(user);
       refreshAuthUIInBooking();
       window.dispatchEvent(new CustomEvent("castellari:auth-updated"));
       if (user) {

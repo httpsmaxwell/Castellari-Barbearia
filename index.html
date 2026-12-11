@@ -25,11 +25,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
   <script>try{if(localStorage.getItem('castellari-theme-preference')==='light'){document.documentElement.dataset.theme='light';var m=document.querySelector('meta[name="theme-color"]');if(m)m.content='#f4f0e7';}}catch(e){}</script>
-  <link rel="stylesheet" href="castellari.css?v=27">
+  <link rel="stylesheet" href="castellari.css?v=28">
   <link rel="stylesheet" href="castellari-vitrine.css?v=2">
-  <script src="castellari-data.js?v=8" defer></script>
-  <script type="module" src="castellari-firebase.js?v=11"></script>
-  <script src="castellari.js?v=26" defer></script>
+  <script src="castellari-data.js?v=9" defer></script>
+  <script type="module" src="castellari-firebase.js?v=12"></script>
+  <script src="castellari.js?v=27" defer></script>
 </head>
 <body data-page="home">
 <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
@@ -45,7 +45,7 @@
       <a data-nav="services" href="servicos.html">Serviços</a>
       <a data-nav="plans" href="planos.html">Clube</a>
       <a data-nav="team" href="equipe.html">Equipe</a>
-      <a data-nav="account" href="conta.html" data-account-link>Entrar</a>
+      <a data-nav="account" href="conta.html">Minha conta</a>
     </nav>
     <div class="header-actions">
       <a class="button button-small" data-nav="booking" href="agendar.html">Agendar horário</a>
@@ -58,7 +58,7 @@
     <a data-nav="services" href="servicos.html">Serviços</a>
     <a data-nav="plans" href="planos.html">Clube</a>
     <a data-nav="team" href="equipe.html">Equipe</a>
-    <a data-nav="account" href="conta.html" data-account-link>Entrar</a>
+    <a data-nav="account" href="conta.html">Minha conta</a>
     <a class="button" data-nav="booking" href="agendar.html">Agendar horário</a>
   </nav>
 </header>
@@ -70,6 +70,7 @@
       <h1 class="display-title">Clássico no estilo. Atual no cuidado.</h1>
       <p class="lead">Corte, barba e planos para manter seu visual em dia.</p>
       <div class="hero-actions"><a class="button hero-booking-button" href="agendar.html">Agendar horário</a><a class="button button-light" href="#clube">Conhecer planos</a></div>
+      <p class="hero-account-access">Já agendou? <a href="conta.html">Minha conta</a></p>
     </div>
     <div class="hero-visual" role="img" aria-label="Monograma Castellari em uma composição inspirada na barbearia clássica">
       <span class="hero-letter" aria-hidden="true">C</span><span class="hero-stamp">Tradizione<br>e cura</span>
@@ -86,7 +87,8 @@
 <section class="home-section" aria-labelledby="combos-title">
   <div class="container">
     <h2 id="combos-title">Combos</h2>
-    <div class="card-grid promotional-combos-grid" id="promotional-combos-grid"></div>
+    <div class="card-grid promotional-combos-grid" id="promotional-combos-grid" data-preview-limit="3"></div>
+    <a class="button button-outline" href="servicos.html#combos">Ver todos os combos</a>
   </div>
 </section>
 <section class="home-section home-experience" aria-labelledby="experience-title">

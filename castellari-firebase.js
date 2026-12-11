@@ -264,7 +264,7 @@ export async function createBooking({
   const [closeHour, closeMinute] = closingTime.split(":").map(Number);
   const opening = openHour * 60 + openMinute;
   const closing = closeHour * 60 + closeMinute;
-  const openDays = Array.isArray(settings.openDays) ? settings.openDays : [1, 2, 3, 4, 5, 6];
+  const openDays = Array.isArray(settings.openDays) ? settings.openDays : window.CastellariData.DEFAULT_OPEN_DAYS;
   const todayParts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Manaus",
     year: "numeric",
@@ -522,11 +522,11 @@ export async function seedCatalogFromLocal(localData) {
     {
       name: "Barbearia Castellari",
       unit: "Planalto · Manaus, AM",
-      days: "Segunda a sábado",
-      hours: "09h às 20h",
+      days: "Segunda a domingo",
+      hours: localData.SHOP_INFO.hours,
       openingTime: "09:00",
       closingTime: "20:00",
-      openDays: [1, 2, 3, 4, 5, 6],
+      openDays: localData.DEFAULT_OPEN_DAYS,
       slotIntervalMinutes: 60,
       catalogVersion: localData.CATALOG_VERSION || 2,
       updatedAt: serverTimestamp(),

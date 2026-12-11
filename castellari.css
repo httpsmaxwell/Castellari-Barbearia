@@ -468,6 +468,26 @@ svg {
   color: #173a2d;
 }
 
+.hero-account-access {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  margin: 10px 0 0;
+  color: #e1e9e2;
+  font-size: .875rem;
+}
+
+.hero-account-access a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 4px;
+  color: #f6f0e4;
+  font-weight: 800;
+  text-underline-offset: .2em;
+}
+
 .hero-visual {
   display: none !important;
 }

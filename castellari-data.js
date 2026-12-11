@@ -1,4 +1,5 @@
 const CATALOG_VERSION = 5;
+const DEFAULT_OPEN_DAYS = Object.freeze([0, 1, 2, 3, 4, 5, 6]);
 const OPTIONAL_OFFERS = Object.freeze({ firstCut: false, clubFrom85: false, club200Members: false });
 const PROMOTIONAL_COMBOS = [
   'combo-7-rapido-eficiente', 'combo-6-visual-completo', 'combo-5-pele-em-dia',
@@ -212,6 +213,6 @@ function serviceForSite(service) {
 }
 
 window.CastellariData = {
-  SERVICES, PLANS, BARBERS, SHOP_INFO, CATALOG_VERSION, OPTIONAL_OFFERS,
+  SERVICES, PLANS, BARBERS, SHOP_INFO, CATALOG_VERSION, OPTIONAL_OFFERS, DEFAULT_OPEN_DAYS,
   PROMOTIONAL_COMBOS, CONTACT_SERVICES, bookingClosingTime, serviceForSite,
 };
