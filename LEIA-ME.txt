@@ -16,6 +16,6 @@ Arquivos principais:
 - castellari-firebase.js e firebase-config.js
 - firestore.rules e firestore.indexes.json
 
-O site não exige build. Abra index.html para ver as páginas estáticas. Para login, reservas, solicitações e administração, publique as regras e índices do Firestore conforme o README.md.
+O site não exige build. Na pasta do projeto, inicie um servidor HTTP local, por exemplo com python -m http.server 8000, e abra http://localhost:8000/. Para login, reservas, solicitações e administração, publique as regras e índices do Firestore conforme o README.md.
 
 Os fluxos usam o SDK Web do Firebase e não dependem do plano Blaze. Preços, vagas, profissionais, telefone, endereço, horários e redes sociais precisam de confirmação da barbearia antes do uso oficial.
